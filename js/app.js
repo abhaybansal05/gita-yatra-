@@ -48,9 +48,13 @@
   const badge = preview ? '<span class="badge" title="Every level is open and progress is not saved">Preview</span>' : '';
   function sky(n) {
     const c = scene.colours(n), s = document.documentElement.style;
-    for (const k of ['top', 'mid', 'horizon', 'ground', 'stone']) s.setProperty(`--${k}`, c[k]);
-    document.body.className = n > 10 ? 'day' : 'night';
+    s.setProperty('--candy', c.candy); s.setProperty('--candy-dark', c.dark); s.setProperty('--candy-light', c.light);
+    s.setProperty('--paper1', c.paper[0]); s.setProperty('--paper2', c.paper[1]);
   }
+  // One star for passing, two for 8 or 9 hits, three for all ten.
+  const starCount = (score) => (score >= 10 ? 3 : score >= 8 ? 2 : score >= core.PASS_MARK ? 1 : 0);
+  const starIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.800l3.100 6.600 7.100.9-5.200 5 1.300 7.100L12 17.900l-6.300 3.500L7 14.300l-5.200-5 7.100-.9z"/></svg>';
+  const stars = (score, cls = '') => `<span class="stars ${cls}" role="img" aria-label="${starCount(score)} of 3 stars">${[1, 2, 3].map((k) => `<span class="star${k <= starCount(score) ? ' on' : ''}">${starIcon}</span>`).join('')}</span>`;
   function bar(n) {
     return `<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title"><a href="#/level/${n}">Level ${n}<span class="bar-name">${chapters[n - 1].title}</span></a>${badge}</p>
       <button class="text-button" data-act="settings">${icon('gear')}Settings</button></header>`;
@@ -62,34 +66,31 @@
   }
 
   /* ---------- Map ---------- */
-  function mapScreen() {
+  function mapScreen(keep) {
     sky(1);
     const now = core.currentLevel(progress), started = core.readCount(progress, 1) > 0, done = core.isComplete(progress);
-    const levels = chapters.map((c) => ({
-      n: c.n, texts: c.texts, passed: core.isPassed(progress, c.n), perfect: progress.best[c.n] === core.QUIZ_LENGTH,
-      lit: Array.from({ length: c.texts }, (_, i) => i < core.readCount(progress, c.n)), current: c.n === now,
-    }));
+    const width = document.documentElement.clientWidth, layout = scene.mapLayout(width);
+    const total = chapters.reduce((t, c) => t + starCount(progress.best[c.n] || 0), 0);
     const stops = chapters.map((c) => {
-      const read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n);
-      const state = passed ? `passed, ${progress.best[c.n]} of 10` : open(c.n) ? `${read} of ${c.texts} lamps lit` : 'locked';
-      return `<li style="left:${(scene.towerX(c.n) / scene.W * 100).toFixed(3)}%"><a class="stop${open(c.n) ? '' : ' locked'}" ${open(c.n) ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'} data-level="${c.n}"${c.n === now ? ' aria-current="step"' : ''}>
-        <span class="stop-n">${open(c.n) ? '' : icon('lock')}Level ${c.n}<span class="stop-state">, ${state}</span></span><span class="stop-hi" lang="hi">${c.hindi}</span><span class="stop-en">${c.title}</span></a></li>`;
+      const spot = layout.spots[c.n - 1], read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n), can = open(c.n), k = scene.colours(c.n);
+      const state = passed ? `passed with ${progress.best[c.n]} of 10` : can ? `${read} of ${c.texts} lamps lit` : 'locked';
+      return `<li style="left:${spot.x.toFixed(1)}px;top:${spot.y}px;--candy:${k.candy};--candy-dark:${k.dark};--candy-light:${k.light};--done:${Math.round(read / c.texts * 100)}%"><a class="stop${can ? '' : ' locked'}${c.n === now && !done ? ' now' : ''}" ${can ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'} data-level="${c.n}"${c.n === now ? ' aria-current="step"' : ''}>
+        <span class="ball"><span class="ball-face"><span class="sr">Level </span>${c.n}</span>${can ? '' : `<span class="ball-lock">${icon('lock')}</span>`}</span><span class="sr">${state}. </span>${passed ? stars(progress.best[c.n]) : ''}
+        <span class="sign"><span class="sign-hi" lang="hi">${c.hindi}</span><span class="sign-en">${c.title}</span></span></a></li>`;
     }).join('');
-    const label = done ? 'See your certificate' : started ? `Continue level ${now}` : 'Start level 1';
-    show(`<div class="map" tabindex="0" aria-label="The road through 18 levels. Scroll sideways."><div class="world" style="aspect-ratio:${scene.W}/${scene.H}">${scene.panorama(levels)}
-      <section class="title"><h1><span lang="hi">गीता यात्रा</span><span class="title-en">Gita Yatra</span></h1>
-        <p>Eighteen chapters, eighteen levels. Hear each shloka, its meaning in English and a short explanation in Hindi. Every shloka lights a lamp. Pass the quiz and the road moves on, from the night of doubt to full day.</p>
-        <div class="actions"><a class="primary" href="${done ? '#/certificate' : `#/level/${now}`}">${label}</a><a class="secondary" href="#/chapters">See all 18 chapters</a><button class="text-button" data-act="about">About this game</button></div></section>
-      <ol class="stops">${stops}</ol></div></div>
-      <div class="map-tools">${badge}<a class="text-button" href="#/chapters">${icon('list')}Chapters</a><button class="text-button" data-act="settings">${icon('gear')}Settings</button></div>
-      <nav class="map-nav" aria-label="Move along the road"><button data-act="map-left" aria-label="Move left">${icon('prev')}</button><button data-act="map-here">Level ${now}</button><button data-act="map-right" aria-label="Move right">${icon('next')}</button></nav>`, 'map');
-    const map = $('.map');
-    if (started) map.scrollLeft = mapTarget(map, lastLevel || now);
-    map.addEventListener('wheel', (e) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey || map.scrollHeight > map.clientHeight + 1) return;
-      e.preventDefault(); map.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1.4);
-    }, { passive: false });
+    show(`<header class="top"><p class="logo" lang="hi">गीता यात्रा</p><p class="tally" role="img" aria-label="${total} of 54 stars">${starIcon}${total}</p>${badge}
+        <nav><a class="chip" href="#/chapters" aria-label="Chapter list">${icon('list')}<span>Chapters</span></a><button class="chip" data-act="settings" aria-label="Settings">${icon('gear')}<span>Settings</span></button></nav></header>
+      <div class="map" style="height:${layout.height}px">${scene.candyMap(layout, now, done)}<ol class="stops">${stops}</ol>
+        <section class="welcome"><h1><span lang="hi">गीता यात्रा</span><span class="welcome-en">Gita Yatra</span></h1><p>Hear every shloka, light its lamp and pass the quiz to open the next level. Eighteen levels lead to the golden temple.</p><button class="link" data-act="about">About this game</button></section></div>
+      <a class="primary play-now" href="${done ? '#/certificate' : `#/level/${now}`}">${done ? 'See your certificate' : started ? `Play level ${now}` : 'Start level 1'}</a>`, 'map');
+    if (keep === undefined) window.scrollTo(0, started || lastLevel ? layout.spots[(lastLevel || now) - 1].y - innerHeight * .52 : layout.height);
+    else window.scrollTo(0, keep);
   }
+  let mapWidth = 0;
+  window.addEventListener('resize', () => {
+    const w = document.documentElement.clientWidth;
+    if (app.dataset.screen === 'map' && w !== mapWidth) { mapWidth = w; const y = scrollY; mapScreen(y); }
+  });
   let lastLevel = 0;
 
   /* ---------- Chapter list ---------- */
@@ -98,23 +99,21 @@
     const now = core.currentLevel(progress);
     const rows = chapters.map((c) => {
       const read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n), can = open(c.n);
-      const state = passed ? `${icon('tick')}Passed, ${progress.best[c.n]} of 10` : !can ? `${icon('lock')}Locked. Complete level ${c.n - 1} and pass its quiz.` : read >= c.texts ? 'All shlokas complete. Take the quiz.' : read ? `${read} of ${c.texts} lamps lit` : 'Open. Start here.';
-      return `<li><a class="row${can ? '' : ' locked'}${passed ? ' passed' : ''}" data-level="${c.n}" ${can ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'}${c.n === now ? ' aria-current="step"' : ''}>
+      const state = passed ? `${stars(progress.best[c.n])}${progress.best[c.n]} of 10` : !can ? `${icon('lock')}Locked. Complete level ${c.n - 1} and pass its quiz.` : read >= c.texts ? 'All shlokas complete. Take the quiz.' : read ? `${read} of ${c.texts} lamps lit` : 'Open. Start here.';
+      return `<li style="--candy:${scene.colours(c.n).candy}"><a class="row${can ? '' : ' locked'}${passed ? ' passed' : ''}" data-level="${c.n}" ${can ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'}${c.n === now ? ' aria-current="step"' : ''}>
         <span class="row-n">${c.n}</span><span class="row-name"><span class="row-hi" lang="hi">${c.hindi}</span><span class="row-en">${c.title}</span></span><span class="row-state">${state}</span></a></li>`;
     }).join('');
     show(`<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title">${badge}</p><button class="text-button" data-act="settings">${icon('gear')}Settings</button></header>
       <div class="chapters"><h1>The 18 chapters <span lang="hi">अठारह अध्याय</span></h1><p class="lead">Complete every shloka of a chapter and pass its quiz to open the next one.</p><ol>${rows}</ol></div>`, 'chapters');
   }
-  const mapTarget = (map, n) => $('.world', map).offsetWidth * scene.towerX(n) / scene.W - map.clientWidth / 2;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const slide = (map, left) => map.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' });
 
   /* ---------- Level start ---------- */
   function levelScreen(n) {
     sky(n); lastLevel = n;
     const c = chapters[n - 1], read = core.readCount(progress, n), all = read >= c.texts;
     const at = `#/level/${n}/read`;
-    show(`${bar(n)}<div class="chapter"><div class="chapter-tower">${towerPicture(n)}</div><div>
+    show(`${bar(n)}<div class="chapter card"><div class="chapter-tower">${towerPicture(n)}</div><div>
       <h1><span lang="hi">${c.hindi}</span><span class="h-en">${c.title}</span></h1>
       <p class="lead">${c.intro.en}</p><p class="lead" lang="hi">${c.intro.hi}</p>
       <p class="fact">${c.shlokas} shlokas${c.shlokas !== c.texts ? `, read in ${c.texts} parts` : ''}. ${all ? 'All lamps are lit.' : read ? `${read} of ${c.texts} lamps are lit.` : 'Each one lights a lamp on this tower.'}</p>
@@ -260,7 +259,7 @@
     if (location.hash !== `#/quiz/${n}`) return undefined;
     seen[n] = seen[n] || new Set();
     quiz = { n, chapter, list: core.buildQuiz(chapter, seen[n]), i: -1, hits: [], picked: null };
-    show(`${bar(n)}<div class="quiz intro-quiz"><div class="range">${scene.fish()}</div><div><h1>Hit the eye of the fish</h1>
+    show(`${bar(n)}<div class="quiz intro-quiz card"><div class="range">${scene.fish()}</div><div><h1>Hit the eye of the fish</h1>
       <p class="lead">Arjuna won his contest by looking at nothing but the eye. You have ten arrows, one for each question about level ${n}. Hit the eye seven times to ${n < 18 ? `open level ${n + 1}` : 'finish the yatra'}.</p>
       <p class="lead" lang="hi">अर्जुन को केवल मछली की आँख दिखती थी। दस प्रश्न, दस बाण। सात सही उत्तर देकर आगे बढ़िए।</p>
       <div class="actions"><button class="primary" data-act="first-arrow">Take the first arrow</button></div></div></div>`, 'quiz');
@@ -270,7 +269,7 @@
     const z = quiz, q = z.list[z.i]; z.picked = null;
     const shloka = q.kind === 'match' ? `<p class="shloka small" lang="sa">${z.chapter.verses.find((v) => v.v === q.ref).s[0].l.join('<br>')}</p>` : '';
     const arrows = z.list.map((_, k) => `<li class="${k < z.hits.length ? (z.hits[k] ? 'hit' : 'missed') : k === z.i ? 'now' : ''}"></li>`).join('');
-    show(`${bar(z.n)}<div class="quiz"><div class="range">${scene.fish()}<ol class="arrows" aria-label="${z.hits.filter(Boolean).length} hits from ${z.hits.length} arrows">${arrows}</ol><p class="count">${z.hits.filter(Boolean).length} of 7 hits needed</p></div>
+    show(`${bar(z.n)}<div class="quiz card"><div class="range">${scene.fish()}<ol class="arrows" aria-label="${z.hits.filter(Boolean).length} hits from ${z.hits.length} arrows">${arrows}</ol><p class="count">${z.hits.filter(Boolean).length} of 7 hits needed</p></div>
       <div class="ask"><h1 class="question"><span class="sr">Question ${z.i + 1} of 10. </span>${q.q}</h1>${shloka}
       <div class="options">${q.options.map((o, k) => `<button class="option${q.kind === 'match' ? ' long' : ''}" data-pick="${k}"><span class="key" aria-hidden="true">${k + 1}</span><span>${o}</span></button>`).join('')}</div><div class="after" id="after"></div></div></div>`, 'quiz');
   }
@@ -291,6 +290,10 @@
   }
   function nextArrow() { quiz.i++; if (quiz.i < quiz.list.length) question(); else result(); }
 
+  function confetti() {
+    const colours = ['#f0387f', '#ffb01f', '#2f9bff', '#1fc06d', '#9b4df5'];
+    return `<div class="confetti" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colours[i % 5]};animation-delay:${(i % 9) * .12}s;--turn:${(i % 2 ? 1 : -1) * (360 + i * 20)}deg"></i>`).join('')}</div>`;
+  }
   function result() {
     const z = quiz, n = z.n, c = chapters[n - 1], score = z.hits.filter(Boolean).length, passed = core.saveScore(progress, n, score);
     save(); z.over = true;
@@ -298,12 +301,12 @@
     const links = review.length ? `<div class="review"><h2>${passed ? 'Worth hearing once more' : 'Hear these again'}</h2><ul>${review.map((v) => `<li><a href="#/level/${n}/${v}">${core.verseName(v)}</a></li>`).join('')}</ul></div>` : '';
     if (passed) {
       GITA.sound('conch', settings);
-      show(`${bar(n)}<div class="chapter result"><div class="chapter-tower raise">${towerPicture(n)}</div><div><h1>${n === 18 ? 'You have completed the Gita' : `Level ${n} is complete`}</h1>
-        <p class="score">${score} of 10 arrows hit the eye.${score === 10 ? ' The crown of this tower is now gold.' : ''}</p>
+      show(`${bar(n)}${confetti()}<div class="chapter result card"><div class="chapter-tower raise">${towerPicture(n)}</div><div>${stars(score, 'big')}<h1>${n === 18 ? 'You have completed the Gita' : `Level ${n} is complete`}</h1>
+        <p class="score">${score} of 10 arrows hit the eye.${score === 10 ? '' : ''}</p>
         <blockquote><p>${c.learn.en}</p><p lang="hi">${c.learn.hi}</p></blockquote>
         <div class="actions"><a class="primary" href="${n === 18 ? (core.isComplete(progress) ? '#/certificate' : '#/map') : `#/level/${n + 1}`}">${n === 18 ? (core.isComplete(progress) ? 'Get your certificate' : 'Back to the map') : `Go to level ${n + 1}`}</a><a class="secondary" href="#/map">See the map</a></div>${links}</div></div>`, 'result');
     } else {
-      show(`${bar(n)}<div class="chapter result"><div class="chapter-tower">${towerPicture(n)}</div><div><h1>${score} of 10 hit the eye</h1>
+      show(`${bar(n)}<div class="chapter result card"><div class="chapter-tower">${towerPicture(n)}</div><div><h1>${score} of 10 hit the eye</h1>
         <p class="lead">You need seven to pass. Your lamps stay lit, and the next try brings different questions.</p>
         <p class="lead" lang="hi">सात सही उत्तर चाहिए। इन श्लोकों को फिर सुनिए और दोबारा प्रयास कीजिए।</p>${links}
         <div class="actions"><button class="primary" data-act="quiz-again">Try the quiz again</button></div></div></div>`, 'result');
@@ -377,8 +380,6 @@
     settings: openSettings, about: openAbout, close: (b) => b.closest('dialog').close(), retry: () => route(), print: () => window.print(),
     begin: () => { wantsToPlay = true; }, source: toggleSource, play: toggle, prev: () => move(-1), next: () => move(1),
     'first-arrow': nextArrow, 'next-arrow': nextArrow, 'quiz-again': () => go(`#/quiz/${quiz.n}`),
-    'map-left': () => { const m = $('.map'); slide(m, m.scrollLeft - m.clientWidth * .7); }, 'map-right': () => { const m = $('.map'); slide(m, m.scrollLeft + m.clientWidth * .7); },
-    'map-here': () => { const m = $('.map'); slide(m, mapTarget(m, core.currentLevel(progress))); },
     reset: (b) => {
       if (!resetArmed) { resetArmed = true; b.textContent = 'Press again to erase everything'; setTimeout(() => { resetArmed = false; if (b.isConnected) b.textContent = 'Erase my progress'; }, 5000); return; }
       resetArmed = false; progress = core.emptyProgress(); save(); lastLevel = 0; quiz = null; reader = null; $('#settings').close(); toast('Your progress is erased.'); go('#/map');

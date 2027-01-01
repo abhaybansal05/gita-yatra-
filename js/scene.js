@@ -1,38 +1,21 @@
 /* Draws the field of Kurukshetra from night (level 1) to full day (level 18), and the smaller pictures. */
 (function () {
   'use strict';
-  const H = 800, GROUND = 590, FIRST = 1000, STEP = 330, W = FIRST + STEP * 18 + 120;
-  const towerX = (n) => FIRST + STEP * (n - 1) + 130;
-
-  // Colours at a few levels; the ones in between are blended. Order: top, middle, horizon, ground, stone.
-  const KEYS = [
-    [0, '#070920', '#101335', '#1f2357', '#060715', '#2b2f63'],
-    [1, '#090b26', '#141741', '#262a63', '#07081a', '#30356c'],
-    [4, '#0d1038', '#242361', '#4a3a80', '#0a0a22', '#3d3b78'],
-    [7, '#161546', '#43306f', '#8a4a80', '#100c26', '#5a4480'],
-    [10, '#25215c', '#7b3f78', '#e07a5f', '#1a1029', '#7d4f74'],
-    [11, '#4c5fa8', '#f0a35e', '#ffe28a', '#3a2230', '#a8694f'],
-    [14, '#6ea3cf', '#bfd8d8', '#ffe9b8', '#4a3a26', '#b98a5c'],
-    [18, '#7fb8e0', '#cfe8ef', '#fff3d0', '#55472a', '#c9a06c'],
+  // Six lands, three levels each. a and b: ground colours, candy: level buttons, paper: page background.
+  const LANDS = [
+    { name: 'meadow', a: '#a4e65f', b: '#5cc848', candy: '#f0387f', paper: ['#c9f59b', '#7fdc7a'] },
+    { name: 'lotus', a: '#4fe0b0', b: '#1fb598', candy: '#f57a0a', paper: ['#a8f5d8', '#4fd6b4'] },
+    { name: 'river', a: '#63d0ff', b: '#3195f5', candy: '#ef3e36', paper: ['#b5eaff', '#62bdfb'] },
+    { name: 'sunrise', a: '#ffd35c', b: '#ff9a5e', candy: '#8b3cf0', paper: ['#ffeaa0', '#ffb47a'] },
+    { name: 'garden', a: '#eba2ff', b: '#b56cf5', candy: '#0c9f5c', paper: ['#f7d0ff', '#cf98fb'] },
+    { name: 'heaven', a: '#ffd9ee', b: '#8fd3ff', candy: '#2f6df6', paper: ['#ffe6f4', '#a8dcff'] },
   ];
+  const land = (n) => LANDS[Math.floor((Math.max(1, Math.min(18, n)) - 1) / 3)];
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
-  function colours(level) {
-    const l = Math.max(0, Math.min(18, level));
-    let i = KEYS.findIndex((k) => k[0] >= l);
-    if (i <= 0) i = 1;
-    const a = KEYS[i - 1], b = KEYS[i], t = (l - a[0]) / (b[0] - a[0]);
-    const [top, mid, horizon, ground, stone] = [1, 2, 3, 4, 5].map((k) => mix(a[k], b[k], t));
-    return { top, mid, horizon, ground, stone };
-  }
+  function colours(n) { const l = land(n); return { candy: l.candy, dark: mix(l.candy, '#1d0533', .42), light: mix(l.candy, '#ffffff', .4), paper: l.paper, stone: mix(l.candy, '#ffffff', .22) }; }
   function seeded(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
   const f = (n) => Math.round(n * 10) / 10;
-
-  function bandStops(name) {
-    let out = `<stop offset="0" stop-color="${colours(0)[name]}"/>`;
-    for (let n = 1; n <= 18; n++) out += `<stop offset="${f(towerX(n) / W * 1000) / 1000}" stop-color="${colours(n)[name]}"/>`;
-    return out;
-  }
 
   /* ---------- Lamp tower (dipastambha) ---------- */
   const PER_TIER = 4, TIER = 20;
@@ -100,40 +83,74 @@
       <path d="M92-82Q150-104 200-88M92-82Q160-112 224-84" fill="none" stroke="#c8321f" stroke-width="1.800"/>${wheel(0, -30, 30)}`;
   }
 
-  /* ---------- Panorama ---------- */
-  function camp(x, y, s, fill, flag) {
-    return `<g transform="translate(${f(x)} ${y}) scale(${s})"><path d="M-46 0Q-12-20-3-56Q0-62 3-56Q12-20 46 0Z" fill="${fill}"/><path d="M0-58V-86" stroke="${fill}" stroke-width="3"/><path d="M0-86l24 7l-24 8z" fill="${flag}"/></g>`;
+  /* ---------- Map scenery. Each picture stands on its own origin and is about 150 wide. ---------- */
+  const at = (x, y, s, art) => `<g transform="translate(${f(x)} ${f(y)}) scale(${f(s * 100) / 100})">${art}</g>`;
+  const shade = (w) => `<ellipse cy="2" rx="${w}" ry="${f(w * .16)}" fill="#1d0533" opacity=".14"/>`;
+  const ART = {
+    tent: (c) => `${shade(66)}<path d="M-60 0Q-14-26 0-84Q14-26 60 0Z" fill="${c}"/><path d="M-22 0Q-4-30 0-84Q4-30 22 0Z" fill="#fff3d0"/><path d="M-9 0Q0-16 0-40Q0-16 9 0Z" fill="#7a2f5c"/><path d="M0-82V-116" stroke="#8a5a24" stroke-width="5" stroke-linecap="round"/><path class="flag" d="M0-116l34 11l-34 12z" fill="#ffd21f"/>`,
+    bush: (c) => `${shade(50)}<path d="M-48 0a22 22 0 0 1 8-40a28 28 0 0 1 50-10a25 25 0 0 1 34 22a16 16 0 0 1 2 28z" fill="${c}"/><g fill="#fff"><circle cx="-20" cy="-22" r="5"/><circle cx="12" cy="-34" r="5"/><circle cx="28" cy="-12" r="5"/></g>`,
+    tree: (c) => `${shade(54)}<path d="M-9 0Q-5-34-14-56H14Q5-34 9 0Z" fill="#9a5a2c"/><path d="M-56-62a28 28 0 0 1 20-46a38 38 0 0 1 72 0a28 28 0 0 1 20 46a26 26 0 0 1-38 10a30 30 0 0 1-38 0a26 26 0 0 1-36-10z" fill="${c}"/><path d="M-40-84a18 18 0 0 1 16-16M4-122a20 20 0 0 1 20 12" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".55"/>`,
+    banyan: () => `${shade(80)}<path d="M-14 0Q-6-40-26-62H26Q6-40 14 0ZM-48 0V-60M48 0V-60M-32 0V-56M33 0V-58" fill="#a0622f" stroke="#a0622f" stroke-width="6"/><path d="M-84-56a30 30 0 0 1 14-46a40 40 0 0 1 56-32a44 44 0 0 1 66 16a34 34 0 0 1 32 60a30 30 0 0 1-44 6a40 40 0 0 1-60 0a40 40 0 0 1-64-4z" fill="#21b573"/><g fill="#ffe14d"><circle cx="-46" cy="-84" r="6"/><circle cx="-8" cy="-106" r="6"/><circle cx="34" cy="-92" r="6"/><circle cx="58" cy="-68" r="6"/><circle cx="6" cy="-70" r="6"/></g>`,
+    palm: () => `${shade(40)}<path d="M-8 0Q4-50-4-98H8Q16-50 8 0Z" fill="#b9773f"/><path d="M2-98Q-34-132-62-96Q-28-108 2-98Q-22-84-34-54Q-4-74 2-98Q30-76 40-50Q34-86 2-98Q38-112 66-92Q40-134 2-98Q14-128 0-142Q-12-122 2-98" fill="#12a364"/><circle cx="-4" cy="-94" r="7" fill="#ff9d2e"/><circle cx="9" cy="-91" r="7" fill="#ff9d2e"/>`,
+    lotus: () => `<path d="M0 0Q-46 2-54-26Q-28-26 0 0Q46 2 54-26Q28-26 0 0" fill="#ff7cb8"/><path d="M0 0Q-38-16-34-50Q-8-34 0 0Q38-16 34-50Q8-34 0 0" fill="#ff9fcb"/><path d="M0 0Q-22-28 0-64Q22-28 0 0" fill="#ffd0e6"/>`,
+    pond: () => `<ellipse rx="88" ry="34" fill="#fff" opacity=".5"/><ellipse rx="80" ry="28" fill="#45c8ff"/><path d="M-50-6h34M12 12h38" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/><ellipse cx="34" cy="-8" rx="20" ry="8" fill="#14a06a"/>${at(-20, 6, .7, `<path d="M0 0Q-46 2-54-26Q-28-26 0 0Q46 2 54-26Q28-26 0 0" fill="#ff7cb8"/><path d="M0 0Q-38-16-34-50Q-8-34 0 0Q38-16 34-50Q8-34 0 0" fill="#ff9fcb"/><path d="M0 0Q-22-28 0-64Q22-28 0 0" fill="#ffd0e6"/>`)}`,
+    boat: () => `<path d="M-80 8q20-12 40 0t40 0t40 0t40 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/><path d="M-62-20Q0 0 62-26Q50 10 20 10H-26Q-52 10-62-20Z" fill="#c8482b"/><path d="M-60-19Q0 1 60-25" fill="none" stroke="#ffd21f" stroke-width="6"/><path d="M0-12V-98" stroke="#8a5a24" stroke-width="6"/><path class="flag" d="M4-96Q52-66 46-26Q24-34 4-28Z" fill="#fff"/><path d="M-4-88Q-36-60-34-28L-4-26Z" fill="#ffb52e"/>`,
+    wave: () => `<path d="M-70 0q17-16 35 0t35 0t35 0t35 0M-40 20q17-16 35 0t35 0" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".65"/>`,
+    fish: () => `<path d="M-30 0C-16-26 26-28 44-2C26 24-16 24-30 0L-54-18Q-46 0-54 18Z" fill="#ffd21f"/><circle cx="26" cy="-5" r="5" fill="#1d0533"/><path d="M-8-14q8 14 0 28M6-16q8 16 0 32" stroke="#ff9d2e" stroke-width="4" fill="none"/>`,
+    mount: () => `${shade(96)}<path d="M-96 0L-34-104Q-26-114-18-104L6-64L22-88Q30-98 38-88L96 0Z" fill="#e8588f"/><path d="M-26-110Q-22-110-18-104L0-74L-14-66L-26-80L-40-66L-52-74L-34-104Q-30-110-26-110ZM30-94Q34-94 38-88L52-67L40-60L30-70L18-60L8-67L22-88Q26-94 30-94Z" fill="#fff"/>`,
+    sun: () => { let r = ''; for (let i = 0; i < 12; i++) r += `<path d="M-8-64L0-90L8-64Z" transform="rotate(${i * 30})"/>`; return `<g fill="#ff7a1a"><g class="spin">${r}</g></g><circle r="56" fill="#fff0a0"/><circle r="46" fill="#ffd21f"/><path d="M-26-16a32 32 0 0 1 22-18" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>`; },
+    cloud: () => `<path d="M-72 12a24 24 0 0 1 4-48a34 34 0 0 1 62-16a30 30 0 0 1 52 16a25 25 0 0 1 24 48z" fill="#fff"/><path d="M-60 4a14 14 0 0 1 4-26" stroke="#cfe9ff" stroke-width="6" stroke-linecap="round" fill="none"/>`,
+    rainbow: () => ['#ff4f6d', '#ff9d2e', '#ffe14d', '#3fd07a', '#3d9bff', '#a65cf0'].map((c, i) => `<path d="M${-90 + i * 10} 0a${90 - i * 10} ${90 - i * 10} 0 0 1 ${180 - i * 20} 0" fill="none" stroke="${c}" stroke-width="11"/>`).join('') + at(-66, 4, .55, '<path d="M-72 12a24 24 0 0 1 4-48a34 34 0 0 1 62-16a30 30 0 0 1 52 16a25 25 0 0 1 24 48z" fill="#fff"/>') + at(66, 4, .55, '<path d="M-72 12a24 24 0 0 1 4-48a34 34 0 0 1 62-16a30 30 0 0 1 52 16a25 25 0 0 1 24 48z" fill="#fff"/>'),
+    temple: () => `<path d="M-120 0h240l-14-20h-212z" fill="#e08a1c"/><path d="M-98-20h196v-62h-196z" fill="#fff3d0"/><path d="M-16-20v-32a16 18 0 0 1 32 0v32zM-76-20v-26a12 14 0 0 1 24 0v26zM52-20v-26a12 14 0 0 1 24 0v26z" fill="#c8327a"/><path d="M-106-82h212l-12-14h-188z" fill="#ff9d2e"/><path d="M-36-96Q-40-170 0-202Q40-170 36-96ZM-88-96Q-90-138-66-154Q-42-138-44-96ZM44-96Q42-138 66-154Q90-138 88-96Z" fill="#ffc42e"/><path d="M-22-98Q-24-160 0-198M-76-98Q-78-134-66-152M56-98Q54-134 66-152" stroke="#fff6c8" stroke-width="6" fill="none"/><path d="M0-200V-244M-66-152V-178M66-152V-178" stroke="#e08a1c" stroke-width="5"/><path class="flag" d="M0-244l40 12l-40 14zM-66-180l24 8l-24 9zM66-180l24 8l-24 9z" fill="#ef3e6d"/>`,
+    flowers: (c) => [[-30, 0], [0, -14], [28, 2]].map(([x, y]) => `<g transform="translate(${x} ${y})" fill="${c}"><circle cx="-6" r="6"/><circle cx="6" r="6"/><circle cy="-6" r="6"/><circle cy="6" r="6"/><circle r="4.500" fill="#ffe14d"/></g>`).join(''),
+  };
+  const SETS = {
+    meadow: [() => ART.tent('#ef3e6d'), () => ART.bush('#2fae4a'), () => ART.tent('#3d7bff'), () => ART.tree('#2fae4a'), () => ART.flowers('#fff')],
+    lotus: [ART.pond, ART.palm, () => ART.tree('#0f9d6c'), ART.pond, () => ART.flowers('#ffd0e6')],
+    river: [ART.boat, ART.wave, ART.lotus, ART.fish, ART.wave],
+    sunrise: [ART.mount, ART.sun, () => ART.tree('#ff6f91'), ART.mount, () => ART.flowers('#fff')],
+    garden: [ART.banyan, () => ART.bush('#21b573'), () => ART.tree('#ff7cb8'), ART.banyan, () => ART.flowers('#fff')],
+    heaven: [ART.cloud, ART.rainbow, ART.cloud, ART.cloud, ART.cloud],
+  };
+
+  /* The road climbs from level 1 at the bottom to the golden temple at the top. */
+  function mapLayout(width) {
+    const gap = 216, top = 470, bottom = 520, height = top + gap * 17 + bottom, sweep = Math.min(width * .27, 300);
+    const spots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, x: width / 2 + sweep * Math.sin(i * 1.15 + .5), y: height - bottom - i * gap }));
+    return { width, height, sweep, gap, spots, goal: { x: width / 2, y: 330 } };
   }
-  function panorama(levels) {
-    const rand = seeded(1111);
-    let stars = '', far = '', hills = `M0 ${GROUND}V${GROUND - 60}`;
-    for (let i = 0; i < 420; i++) {
-      const x = rand() * (towerX(10) + 60), y = 20 + rand() ** 1.400 * 470, fade = Math.max(0, 1 - x / towerX(10));
-      stars += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(.7 + rand() * 1.300)}" opacity="${f((.25 + rand() * .75) * (fade * .85 + .1))}"/>`;
+  function road(points) {
+    let d = `M${f(points[0].x)} ${f(points[0].y)}`;
+    for (let i = 1; i < points.length; i++) { const a = points[i - 1], b = points[i], m = (a.y + b.y) / 2; d += `C${f(a.x)} ${f(m)} ${f(b.x)} ${f(m)} ${f(b.x)} ${f(b.y)}`; }
+    return d;
+  }
+  function candyMap(layout, current, complete) {
+    const { width: W, height: H, sweep, gap, spots, goal } = layout, rand = seeded(108), wide = W > 900;
+    let defs = '', ground = '', art = '';
+    for (let i = 5; i >= 0; i--) {
+      const l = LANDS[i], low = i === 0 ? H : spots[i * 3].y + gap * .55, high = i === 5 ? 0 : spots[i * 3 + 2].y - gap * .45;
+      defs += `<linearGradient id="land${i}" x2="0" y2="1"><stop stop-color="${l.a}"/><stop offset="1" stop-color="${l.b}"/></linearGradient>`;
+      let edge = ''; const humps = Math.max(2, Math.round(W / 260)), step = W / humps;
+      for (let k = 0; k < humps; k++) edge += `q${f(step / 2)} ${k % 2 ? -34 : -74} ${f(step)} 0`;
+      const shape = `M0 ${f(high)}${edge}V${f(low + 90)}H0Z`;
+      ground += `<path d="${i === 5 ? `M0 0H${W}V${f(low + 90)}H0Z` : shape}" fill="url(#land${i})"/>${i === 5 ? '' : `<path d="M0 ${f(high)}${edge}" fill="none" stroke="#fff" stroke-width="9" opacity=".45"/>`}`;
+      let soft = ''; for (let k = 0; k < (wide ? 12 : 6); k++) soft += `<circle cx="${f(rand() * W)}" cy="${f(high + 60 + rand() * (low - high - 60))}" r="${f(10 + rand() * 34)}"/>`;
+      ground += `<g fill="#fff" opacity=".13">${soft}</g>`;
     }
-    for (let x = 0; x <= W; x += 110) hills += `Q${x + 55} ${f(GROUND - 52 - rand() * 52)} ${x + 110} ${f(GROUND - 46 - rand() * 18)}`;
-    for (let x = 620; x < W; x += 52 + rand() * 70) {
-      const c = colours((x - FIRST) / STEP + .6), body = mix(c.ground, c.horizon, .3);
-      if (rand() < .42) far += camp(x, GROUND + 2, .55 + rand() * .5, body, rand() < .5 ? '#b8442a' : '#c98a2c');
-      else { let s = ''; const n = 5 + Math.floor(rand() * 6); for (let i = 0; i < n; i++) s += `M${f(x + i * 7)} ${GROUND + 2}v${f(-34 - rand() * 16)}l2.500-6l2.500 6`; far += `<path d="${s}" stroke="${body}" stroke-width="2" fill="none"/>`; }
-    }
-    const sunX = towerX(11) - 165;
-    let rays = ''; for (let i = 0; i < 48; i++) { const a = Math.PI + (i + .5) * Math.PI / 48, l = i % 2 ? 520 : 820; rays += `M${f(sunX + Math.cos(a - .011) * 150)} ${f(GROUND - 30 + Math.sin(a - .011) * 150)}L${f(sunX + Math.cos(a) * l)} ${f(GROUND - 30 + Math.sin(a) * l)}L${f(sunX + Math.cos(a + .011) * 150)} ${f(GROUND - 30 + Math.sin(a + .011) * 150)}Z`; }
-    let clouds = ''; for (let n = 11.500; n < 18.600; n += .9) { const x = towerX(n) + rand() * 90, y = 90 + rand() * 190, w = 70 + rand() * 70; clouds += `<path d="M${f(x - w)} ${f(y)}q10-20 ${f(w * .5)}-16q16-26 ${f(w * .6)}-8q24-10 ${f(w * .9)} 24z" fill="#fff" opacity=".62"/>`; }
-    const towers = levels.map((l) => tower(towerX(l.n), GROUND + 12, l.texts, colours(l.n).stone, l)).join('');
-    const now = levels.find((l) => l.current);
-    return `<svg class="panorama" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs>
-      <linearGradient id="sky1">${bandStops('top')}</linearGradient><linearGradient id="sky2">${bandStops('mid')}</linearGradient><linearGradient id="sky3">${bandStops('horizon')}</linearGradient><linearGradient id="land">${bandStops('ground')}</linearGradient>
-      <linearGradient id="v2" x2="0" y2="1"><stop offset=".05" stop-color="#000"/><stop offset=".62" stop-color="#fff"/></linearGradient><linearGradient id="v3" x2="0" y2="1"><stop offset=".55" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
-      <mask id="m2"><rect width="${W}" height="${GROUND}" fill="url(#v2)"/></mask><mask id="m3"><rect width="${W}" height="${GROUND}" fill="url(#v3)"/></mask>
-      <radialGradient id="glow"><stop offset="0" stop-color="#ffb52e" stop-opacity=".75"/><stop offset=".45" stop-color="#ff7a1a" stop-opacity=".24"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
-      <radialGradient id="halo"><stop offset="0" stop-color="#fff6c8" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd76a" stop-opacity=".5"/><stop offset="1" stop-color="#ffb52e" stop-opacity="0"/></radialGradient>
-      </defs><rect width="${W}" height="${GROUND + 10}" fill="url(#sky1)"/><rect width="${W}" height="${GROUND + 10}" fill="url(#sky2)" mask="url(#m2)"/><rect width="${W}" height="${GROUND + 10}" fill="url(#sky3)" mask="url(#m3)"/>
-      <g fill="#fff3d6">${stars}</g>
-      <path d="M${towerX(3) + 150} 118a46 46 0 1 0 40 74a38 38 0 0 1-40-74z" fill="#fbeecb" opacity=".9"/>
-      <circle cx="${sunX}" cy="${GROUND - 30}" r="640" fill="url(#halo)"/><path d="${rays}" fill="#fff3b8" opacity=".34"/><circle cx="${sunX}" cy="${GROUND - 30}" r="128" fill="#fff8d8"/>${clouds}
-      <path d="${hills}V${GROUND + 10}H0Z" fill="url(#land)" opacity=".5"/>${far}<rect y="${GROUND}" width="${W}" height="${H - GROUND}" fill="url(#land)"/>${towers}
-      ${now ? `<g transform="translate(${towerX(now.n) - 222} ${GROUND + 16}) scale(.62)">${chariot()}</g>` : ''}</svg>`;
+    spots.forEach((p, i) => {
+      const set = SETS[land(p.n).name], side = p.x < W / 2 ? 1 : -1, scale = wide ? 1.050 : .7;
+      if (p.n !== current) { const x = W / 2 + side * Math.max(sweep * .95, W * .3); art += at(Math.min(W - 55, Math.max(55, x)), p.y + 34, scale, set[i % 3]()); }
+      if (wide) for (const s of [-1, 1]) for (let k = 0; k < (W > 1250 ? 2 : 1); k++) {
+        const room = W / 2 - sweep - 190; if (room < 60) continue;
+        art += at(W / 2 + s * (sweep + 190 + rand() * (room - 40)), p.y - 20 + k * 108 + rand() * 40, .7 + rand() * .45, (() => { const pick = set[Math.floor(rand() * 5)]; return pick === ART.sun || pick === ART.rainbow ? set[4] : pick; })()());
+      }
+    });
+    const all = [...spots, goal], done = all.slice(0, complete ? 19 : current);
+    const c = spots[current - 1], side = c.x < W / 2 ? 1 : -1, size = wide ? .68 : .42;
+    return `<svg class="land" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><defs>${defs}</defs>${ground}${at(goal.x, goal.y - 6, wide ? 1.250 : .95, ART.temple())}${at(W * .14, 170, .8, ART.cloud())}${at(W * .87, 240, .9, ART.cloud())}
+      <path d="${road(all)}" fill="none" stroke="#1d0533" stroke-opacity=".16" stroke-width="50" stroke-linecap="round" transform="translate(0 8)"/><path d="${road(all)}" fill="none" stroke="#fff" stroke-width="48" stroke-linecap="round"/><path d="${road(all)}" fill="none" stroke="#ffe2a0" stroke-width="34" stroke-linecap="round"/>
+      ${done.length > 1 ? `<path d="${road(done)}" fill="none" stroke="#ffb01f" stroke-width="34" stroke-linecap="round"/>` : ''}<path d="${road(all)}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray=".1 24"/>${art}
+      ${complete ? '' : `<g class="ride">${at(c.x + side * (wide ? 190 : 118) - 44 * size, c.y + 46, size, chariot())}</g>`}</svg>`;
   }
 
   /* ---------- Quiz picture: the fish whose eye Arjuna had to hit ---------- */
@@ -145,9 +162,9 @@
       <path d="M-58 0C-34-52 42-58 92-4C94 0 94 2 90 6C42 56-34 50-58 0Z" fill="#ffc83d"/><path d="M-54 0Q-82-46-106-40Q-92-16-92 0Q-92 18-106 42Q-80 46-54 0Z" fill="#ef8a1a"/><path d="M-10-42Q12-76 46-62Q34-50 36-38ZM-4 40Q8 66 32 62Q24 50 26 40Z" fill="#ef8a1a"/>
       <path d="${scales}" fill="none" stroke="#c9761a" stroke-width="2.600"/><path d="M50-37Q38 0 50 36" fill="none" stroke="#c9761a" stroke-width="4"/><path d="M92 6Q80 12 74 8" fill="none" stroke="#7a3a0a" stroke-width="3"/>
       <g class="eye"><circle r="12" cx="64" cy="-10" fill="#fff8e0"/><circle r="6" cx="64" cy="-10" fill="#1b1030"/></g></g>
-      <g class="arrow"><path d="M-150 148L50 6" stroke="#fff3dc" stroke-width="4"/><path d="M64-10L45 1L54 13Z" fill="#dfe7f2" stroke="#51608a"/><path d="M-150 148l-4-16l14-10l4 16zM-150 148l16 3l14-10l-16-3z" fill="#c8321f"/></g></svg>`;
+      <g class="arrow"><path d="M-150 148L50 6" stroke="#8a4a1c" stroke-width="5"/><path d="M64-10L45 1L54 13Z" fill="#dfe7f2" stroke="#51608a"/><path d="M-150 148l-4-16l14-10l4 16zM-150 148l16 3l14-10l-16-3z" fill="#c8321f"/></g></svg>`;
   }
   const flameIcon = '<svg viewBox="-14 -16 28 28" aria-hidden="true" focusable="false"><path class="wick" d="M0-14C7-5 8 0 5.500 5A7 7 0 0 1-5.500 5C-8 0-5-6 0-14Z"/><path class="core" d="M0-5C3-1 3 2 2 4.500A2.800 2.800 0 0 1-2 4.500C-3 2-2-2 0-5Z"/><path class="bowl" d="M-12 4H12C11 10 6 13 0 13C-6 13-11 10-12 4Z"/></svg>';
 
-  GITA.scene = { panorama, chariot, fish, flameIcon, colours, towerX, towerHeight, tower, H, W, GROUND, STEP };
+  GITA.scene = { candyMap, mapLayout, chariot, fish, flameIcon, colours, towerHeight, tower };
 })();

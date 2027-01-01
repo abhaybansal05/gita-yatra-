@@ -6,7 +6,7 @@ A browser game with 18 levels, one for each chapter of the Bhagavad Gita.
 2. The game reads the shloka aloud, then the English meaning, then the Hindi explanation.
 3. Every shloka you hear lights a lamp on that level's tower.
 4. When all the lamps are lit, the quiz opens: ten questions, seven correct answers to pass.
-5. Passing opens the next level. Passing level 18 gives you a certificate.
+5. Passing opens the next level on the map and earns one to three stars. Passing level 18 gives you a certificate.
 
 All 700 shlokas are included, with 250 written quiz questions plus "What does this shloka say?" questions made from the verses.
 
@@ -40,6 +40,6 @@ In the GitHub repository, open Settings, then Pages, choose "Deploy from a branc
 - Shloka numbers, grouping and interpretation follow *Bhagavad-gita As It Is* by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada, read on [Vedabase](https://vedabase.io/en/library/bg/). The game can show Vedabase's own page beside each shloka, so the exact translation is always read from the source.
 - The English meanings and Hindi explanations are summaries written for this game. They are **not** Prabhupada's translation, which is copyright of the Bhaktivedanta Book Trust.
 - The Sanskrit text is in the public domain. It started from the [gita/gita](https://github.com/gita/gita) dataset (Unlicense) and was corrected to match the As It Is readings.
-- Fonts: Jaini, Tiro Devanagari Sanskrit and Anek Devanagari, under the SIL Open Font License (see `assets/fonts`).
+- Fonts: Tiro Devanagari Sanskrit and Anek Devanagari, under the SIL Open Font License (see `assets/fonts`).
 
 This is an independent study project. It is not connected with the Bhaktivedanta Book Trust or Vedabase.

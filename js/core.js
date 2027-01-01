@@ -87,7 +87,7 @@
       const best = raw.best && raw.best[n], limit = raw.v === 2 ? QUIZ_LENGTH : 10;
       if (Number.isInteger(best) && best >= 0 && best <= limit) p.best[n] = raw.v === 2 ? best : OLD_SCORES[best] || best;
       const lotus = raw.lotus && raw.lotus[n];
-      if (Number.isInteger(lotus) && lotus > 0 && lotus <= 7) p.lotus[n] = lotus;
+      if (Number.isInteger(lotus) && lotus > 0) p.lotus[n] = Math.min(lotus, 999);
     }
     if (typeof raw.name === 'string') p.name = raw.name.slice(0, 60);
     return p;
@@ -110,6 +110,9 @@
     p.best[n] = Math.max(p.best[n] || 0, score);
     return score >= PASS_MARK;
   }
+
+  // After a quiz that is not passed, the chapter is read again from its first shloka. A level passed before stays complete.
+  function readAgain(p, n) { if (!isPassed(p, n)) p.read[n] = []; }
 
   // The level to play now: the first one without a passed quiz.
   function currentLevel(p) {
@@ -147,7 +150,7 @@
 
   GITA.core = {
     QUIZ_LENGTH, PASS_MARK, toRoman, chunk, shlokaChunks, narration, emptyProgress, cleanProgress, readCount, isRead,
-    isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, currentLevel, furthestIndex, shuffle, starCount,
+    isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, readAgain, currentLevel, furthestIndex, shuffle, starCount,
     isCheckpoint, lotusCount, readingSeconds, CHECKPOINT,
     vedabaseUrl, verseName,
   };

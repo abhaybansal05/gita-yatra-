@@ -23,6 +23,20 @@ test('a later low score does not take a pass away', () => {
   assert.equal(p.best[1], 9);
 });
 
+test('a quiz that is not passed starts the chapter again, and a level passed before stays complete', () => {
+  const p = core.emptyProgress(), { verses } = content[1], hear = () => verses.forEach((v) => core.markRead(p, 1, v.v));
+  hear(); core.saveScore(p, 1, 7); core.readAgain(p, 1);
+  assert.equal(core.isQuizOpen(p, 1, verses.length), false);
+  assert.equal(core.furthestIndex(p, 1, verses), 0);
+  hear(); core.saveScore(p, 1, 9); core.saveScore(p, 1, 3); core.readAgain(p, 1);
+  assert.equal(core.isQuizOpen(p, 1, verses.length), true);
+  assert.equal(core.isUnlocked(p, 2), true);
+});
+
+test('lotuses won while reading a chapter again are kept', () => {
+  assert.deepEqual(core.cleanProgress({ v: 2, lotus: { 1: 9, 2: 0, 3: -1, 4: 'x' } }).lotus, { 1: 9 });
+});
+
 test('the quiz opens only after every shloka, and shlokas open in order', () => {
   const p = core.emptyProgress(); const { verses } = content[1];
   assert.equal(core.furthestIndex(p, 1, verses), 0);
@@ -66,6 +80,10 @@ test('a perfect quiz is five easy, five medium and five hard questions', () => {
     assert.deepEqual(list.map((q) => q.stage), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
     assert.equal(z.score(), 15);
   }
+});
+
+test('all fifteen questions are asked, even when the pass mark is reached or out of reach', () => {
+  for (const hits of [(i) => i < 8, (i) => i >= 7, () => false]) assert.equal(play(content[2], hits).list.length, 15);
 });
 
 test('a wrong answer brings another question of the same difficulty', () => {

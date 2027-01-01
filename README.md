@@ -6,8 +6,9 @@ A browser game with 18 levels, one for each chapter of the Bhagavad Gita.
 2. The game reads the shloka aloud, then the English meaning, then the Hindi explanation.
 3. Every shloka you hear lights a lamp on that level's tower. The next one opens when the reading ends, or after enough time to read it yourself.
 4. After every ten shlokas a surprise question gives you the chance to win a lotus. A wrong answer costs nothing.
-5. When all the lamps are lit, the quiz opens: fifteen questions, eight correct answers to pass.
-6. Passing opens the next level on the map and earns stars: one for 8, two for 11, three for 14 or 15. Passing level 18 gives you a certificate.
+5. When all the lamps are lit, the quiz opens: fifteen questions, eight correct answers to pass. All fifteen are always asked, and the score is shown only after the last one.
+6. If you do not pass, a pop-up asks you to read again carefully, in Srila Prabhupada's own recorded voice. Then the chapter starts again from its first shloka. A level you have already passed stays complete.
+7. Passing opens the next level on the map and earns stars: one for 8, two for 11, three for 14 or 15. Passing level 18 gives you a certificate.
 
 All 700 shlokas are included.
 
@@ -64,6 +65,7 @@ git push origin main:gh-pages
 - Shloka numbers, grouping and interpretation follow *Bhagavad-gita As It Is* by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada, read on [Vedabase](https://vedabase.io/en/library/bg/). The game can show Vedabase's own page beside each shloka, so the exact translation is always read from the source.
 - The English meanings and Hindi explanations are summaries written for this game. They are **not** Prabhupada's translation, which is copyright of the Bhaktivedanta Book Trust.
 - The Sanskrit text is in the public domain. It started from the [gita/gita](https://github.com/gita/gita) dataset (Unlicense) and was corrected to match the As It Is readings.
+- The pop-up after a quiz that is not passed plays 20 seconds of Srila Prabhupada's lecture in New York, February 1966, from [Vanipedia's YouTube channel](https://vanipedia.org/wiki/Prabhupada_1079_-_Bhagavad-gita_is_a_Transcendental_Literature_Which_One_Should_Read_Very_Carefully). The recording is copyright of the Bhaktivedanta Book Trust. It is not stored in this project, and his voice is never imitated.
 - Fonts: Tiro Devanagari Sanskrit and Anek Devanagari, under the SIL Open Font License (see `assets/fonts`).
 
-This is an independent study project. It is not connected with the Bhaktivedanta Book Trust or Vedabase.
+This is an independent study project. It is not connected with the Bhaktivedanta Book Trust, Vedabase or Vanipedia.

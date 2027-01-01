@@ -1,6 +1,6 @@
 /* Keeps a copy of the whole game so it opens without the internet. The newest version is always tried first. */
 'use strict';
-const CACHE = 'gita-yatra-2';
+const CACHE = 'gita-yatra-3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/fonts.css', 'css/style.css',
   'js/core.js', 'js/quiz.js', 'js/scene.js', 'js/speech.js', 'js/sound.js', 'js/app.js', 'data/chapters.js',

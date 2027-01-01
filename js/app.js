@@ -118,7 +118,7 @@
     show(`${bar(n)}<div class="chapter card"><div class="chapter-tower">${towerPicture(n)}</div><div>
       <h1><span lang="hi">${c.hindi}</span><span class="h-en">${c.title}</span></h1>
       <p class="lead">${c.intro.en}</p><p class="lead" lang="hi">${c.intro.hi}</p>
-      <p class="fact">${c.shlokas} shlokas${c.shlokas !== c.texts ? `, read in ${c.texts} parts` : ''}. ${all ? 'All lamps are lit.' : read ? `${read} of ${c.texts} lamps are lit.` : 'Each one lights a lamp on this tower.'}</p>
+      <p class="fact">${c.shlokas} shlokas${c.shlokas !== c.texts ? `, read in ${c.texts} parts` : ''}. ${all ? 'All lamps are lit.' : read ? `${read} of ${c.texts} lamps are lit.` : 'Each one lights a lamp on this tower.'}</p>${!all && n in progress.best && !core.isPassed(progress, n) ? `<p class="fact">Your best quiz so far is ${progress.best[n]} of ${FULL}. Read the chapter again to open the quiz.</p>` : ''}
       <div class="actions">${all || preview ? `<a class="primary" href="#/quiz/${n}">${core.isPassed(progress, n) ? 'Take the quiz again' : 'Take the quiz'}</a>` : ''}
         <a class="${all || preview ? 'secondary' : 'primary'}" data-act="begin" href="${at}">${all ? 'Hear the chapter again' : read ? 'Continue reading' : 'Start reading'}</a></div></div></div>`, 'chapter');
   }
@@ -297,11 +297,14 @@
       title: 'Hit the eye of the fish', start: 'Take the first arrow', stages: ['Easy', 'Medium', 'Hard'],
       lead: (n) => `Arjuna won his contest by looking at nothing but the eye. You have ${FULL} arrows. Hit the eye ${PASS} times to ${n < 18 ? `open level ${n + 1}` : 'finish the yatra'}.`,
       how: 'Five right answers take you from easy to medium, and five more to hard. If you miss, the next question stays at the same difficulty. In the hard questions the choices look almost the same.',
-      arrow: (k) => `Arrow ${k} of ${FULL}`, hits: (k) => (k >= PASS ? `${k} hits. You have passed, now aim for more stars.` : `${k} of ${PASS} hits needed`), streak: (k) => `${k} in a row`,
+      rule: `Your result comes after all ${FULL} questions. With fewer than ${PASS} right, you read the chapter again from the first shloka.`,
+      arrow: (k) => `Arrow ${k} of ${FULL}`, streak: 'On a streak',
       hit: 'You hit the eye.', missed: 'Missed. The answer is:', reached: ['', 'The medium questions start now.', 'The hard questions start now. Read every word.'],
       next: 'Next arrow', end: 'See your result', check: 'Check', clear: 'Start over', line: 'Your line', claim: 'Answer given:',
-      score: (k) => `${k} of ${FULL} arrows hit the eye.`, failed: (k) => `${k} of ${FULL} hit the eye`, need: `You need ${PASS} to pass. Your lamps stay lit, and the next try brings different questions.`, again: 'Try the quiz again',
-      done: (n) => (n === 18 ? 'You have completed the Gita' : `Level ${n} is complete`), forward: (n) => `Go to level ${n}`, certificate: 'Get your certificate', back: 'Back to the map', map: 'See the map', reviewOk: 'Worth hearing once more', review: 'Hear these again',
+      score: (k) => `${k} of ${FULL} arrows hit the eye.`, failed: 'You did not pass this time', need: `You need ${PASS} to pass.`,
+      again: 'Read again carefully', voice: 'Srila Prabhupada speaking in New York, 1966', credit: 'Srila Prabhupada, lecture in New York, February 1966.', credit2: 'Hear it on Vanipedia',
+      missedRefs: (list) => `The questions you missed were about shlokas ${list(' and ')}.`, fromStart: (v) => `Start again from ${core.verseName(v).toLowerCase()}`,
+      done: (n) => (n === 18 ? 'You have completed the Gita' : `You passed level ${n}`), forward: (n) => `Go to level ${n}`, certificate: 'Get your certificate', back: 'Back to the map', map: 'See the map', review: 'Worth hearing once more',
       shloka: (v) => core.verseName(v), known: (name) => `This is ${name}.`, truth: 'The true answer is:',
       surprise: 'Surprise question', surpriseLead: (k) => `You have lit ${k} lamps. Answer this to win a lotus. A miss costs nothing.`, lotus: 'Right. You won a lotus.', keepReading: 'Keep reading',
     },
@@ -309,11 +312,14 @@
       title: 'मछली की आँख पर निशाना', start: 'पहला बाण चलाइए', stages: ['सरल', 'मध्यम', 'कठिन'],
       lead: (n) => `अर्जुन को केवल मछली की आँख दिखती थी। आपके पास ${FULL} बाण हैं। ${n < 18 ? `स्तर ${n + 1} खोलने` : 'यात्रा पूरी करने'} के लिए ${PASS} सही उत्तर दीजिए।`,
       how: 'पाँच सही उत्तर आपको सरल से मध्यम में ले जाते हैं, और पाँच और सही उत्तर कठिन में। गलत होने पर अगला प्रश्न उसी स्तर का रहता है। कठिन प्रश्नों के विकल्प लगभग एक जैसे दिखते हैं।',
-      arrow: (k) => `बाण ${k} / ${FULL}`, hits: (k) => (k >= PASS ? `${k} सही। आप उत्तीर्ण हैं, अब और तारे जीतिए।` : `${k} सही, ${PASS} चाहिए`), streak: (k) => `लगातार ${k} सही`,
+      rule: `परिणाम सभी ${FULL} प्रश्नों के बाद आएगा। ${PASS} से कम उत्तर सही होने पर अध्याय पहले श्लोक से फिर पढ़ना होगा।`,
+      arrow: (k) => `बाण ${k} / ${FULL}`, streak: 'लगातार सही',
       hit: 'निशाना आँख पर लगा।', missed: 'निशाना चूक गया। सही उत्तर:', reached: ['', 'अब मध्यम प्रश्न आरम्भ होते हैं।', 'अब कठिन प्रश्न आरम्भ होते हैं। हर शब्द ध्यान से पढ़िए।'],
       next: 'अगला बाण', end: 'परिणाम देखिए', check: 'जाँचिए', clear: 'फिर से', line: 'आपकी पंक्ति', claim: 'दिया गया उत्तर:',
-      score: (k) => `${FULL} में से ${k} बाण आँख पर लगे।`, failed: (k) => `${FULL} में से ${k} सही`, need: `आगे बढ़ने के लिए ${PASS} सही उत्तर चाहिए। आपके दीये जलते रहेंगे, और अगली बार नए प्रश्न आएँगे।`, again: 'फिर प्रयास कीजिए',
-      done: (n) => (n === 18 ? 'आपने गीता यात्रा पूरी की' : `स्तर ${n} पूरा हुआ`), forward: (n) => `स्तर ${n} पर जाइए`, certificate: 'प्रमाणपत्र लीजिए', back: 'नक्शे पर लौटिए', map: 'नक्शा देखिए', reviewOk: 'इन्हें एक बार फिर सुनिए', review: 'इन श्लोकों को फिर सुनिए',
+      score: (k) => `${FULL} में से ${k} बाण आँख पर लगे।`, failed: 'इस बार आप उत्तीर्ण नहीं हुए', need: `उत्तीर्ण होने के लिए ${PASS} चाहिए।`,
+      again: 'ध्यान से फिर पढ़िए', voice: 'न्यूयॉर्क में बोलते हुए श्रील प्रभुपाद, 1966', credit: 'श्रील प्रभुपाद, न्यूयॉर्क का प्रवचन, फ़रवरी 1966।', credit2: 'Vanipedia पर सुनिए',
+      missedRefs: (list) => `छूटे हुए प्रश्न इन श्लोकों से थे: ${list(' और ')}।`, fromStart: (v) => `श्लोक ${v.replace('-', '–')} से फिर आरम्भ कीजिए`,
+      done: (n) => (n === 18 ? 'आपने गीता यात्रा पूरी की' : `आपने स्तर ${n} उत्तीर्ण किया`), forward: (n) => `स्तर ${n} पर जाइए`, certificate: 'प्रमाणपत्र लीजिए', back: 'नक्शे पर लौटिए', map: 'नक्शा देखिए', review: 'इन्हें एक बार फिर सुनिए',
       shloka: (v) => `श्लोक ${v.replace('-', '–')}`, known: (name) => `यह ${name} है।`, truth: 'सही उत्तर:',
       surprise: 'अचानक एक प्रश्न', surpriseLead: (k) => `आपने ${k} दीये जला लिए। सही उत्तर देकर एक कमल जीतिए। गलत होने पर कोई हानि नहीं।`, lotus: 'सही। आपने एक कमल जीता।', keepReading: 'पढ़ना जारी रखिए',
     },
@@ -342,13 +348,14 @@
   function quizIntro() {
     const n = quiz.n, L = lang(), t = TEXT[L];
     show(`${bar(n)}<div class="quiz intro-quiz card"><div class="range">${scene.fish()}</div><div lang="${L}">${langSwitch()}<h1>${t.title}</h1>
-      <p class="lead">${t.lead(n)}</p><p class="lead">${t.how}</p>
+      <p class="lead">${t.lead(n)}</p><p class="lead">${t.how}</p><p class="lead">${t.rule}</p>
       <div class="actions"><button class="primary" data-act="first-arrow">${t.start}</button></div></div></div>`, 'quiz');
   }
+  // While the quiz runs, only the stage and the arrows already used are shown. The score waits for the last arrow.
   function meter() {
-    const z = quiz.run, t = TEXT[lang()], score = z.score(), streak = z.streak();
-    return `<ol class="climb">${t.stages.map((name, k) => `<li class="${k === z.stage ? 'now' : k < z.stage ? 'done' : ''}"${k === z.stage ? ' aria-current="step"' : ''}><span class="climb-name">${name}</span><span class="pips" role="img" aria-label="${z.right[k]} / 5">${[0, 1, 2, 3, 4].map((i) => `<i${i < z.right[k] ? ' class="on"' : ''}></i>`).join('')}</span></li>`).join('')}</ol>
-      <p class="count">${t.hits(score)}</p>${streak > 2 ? `<p class="streak">${t.streak(streak)}</p>` : ''}`;
+    const z = quiz.run, t = TEXT[lang()], used = z.history.length;
+    return `<ol class="climb">${t.stages.map((name, k) => `<li class="${k === z.stage ? 'now' : k < z.stage ? 'done' : ''}"${k === z.stage ? ' aria-current="step"' : ''}>${name}</li>`).join('')}</ol>
+      <div class="quiver" aria-hidden="true">${Array.from({ length: FULL }, (_, i) => `<i${i < used ? ' class="used"' : ''}></i>`).join('')}</div>${z.streak() > 2 ? `<p class="streak">${t.streak}</p>` : ''}`;
   }
   function question() {
     const z = quiz, q = z.q, L = lang(), t = TEXT[L], number = z.run.history.length + (z.picked === null ? 1 : 0);
@@ -375,6 +382,8 @@
   function settle(hit, k) {
     const z = quiz; if (z.picked !== null) return;
     z.picked = k; z.hit = hit; z.climbed = z.run.answer(hit);
+    // Once a pass is out of reach the result is settled, so leaving early does not avoid reading the chapter again.
+    if (z.run.history.length - z.run.score() > FULL - PASS) record(z);
     const sway = $('.sway'); sway.style.transform = getComputedStyle(sway).transform; sway.getBoundingClientRect();
     $('.target').classList.add('shot', hit ? 'hit' : 'miss'); sway.style.transform = 'none';
     GITA.sound('bow', settings); GITA.sound(hit ? 'hit' : 'miss', settings);
@@ -411,24 +420,62 @@
     const colours = ['#f0387f', '#ffb01f', '#2f9bff', '#1fc06d', '#9b4df5'];
     return `<div class="confetti" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colours[i % 5]};animation-delay:${(i % 9) * .12}s;--turn:${(i % 2 ? 1 : -1) * (360 + i * 20)}deg"></i>`).join('')}</div>`;
   }
-  function result() {
-    const z = quiz, n = z.n, c = chapters[n - 1], L = lang(), t = TEXT[L], score = z.run.score(), passed = core.saveScore(progress, n, score);
+  // Saves the score. Without a pass the lamps go out, unless this level was passed before.
+  function record(z) {
+    const passed = core.saveScore(progress, z.n, z.run.score());
+    if (!passed) core.readAgain(progress, z.n);
     save();
-    const tally = `<div class="result-climb" lang="${L}">${meter().split('</ol>')[0]}</ol></div>`;
-    const review = [...new Set(z.run.history.filter((h) => !h.hit).map((h) => h.ref))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    const links = review.length ? `<div class="review" lang="${L}"><h2>${passed ? t.reviewOk : t.review}</h2><ul>${review.map((v) => `<li><a href="#/level/${n}/${v}">${t.shloka(v)}</a></li>`).join('')}</ul></div>` : '';
-    if (passed) {
-      GITA.sound('conch', settings);
-      show(`${bar(n)}${confetti()}<div class="chapter result card"><div class="chapter-tower raise">${towerPicture(n)}</div><div>${stars(score, 'big')}<h1 lang="${L}">${t.done(n)}</h1>
-        <p class="score" lang="${L}">${t.score(score)}</p>${tally}
-        <blockquote><p>${c.learn.en}</p><p lang="hi">${c.learn.hi}</p></blockquote>
-        <div class="actions" lang="${L}"><a class="primary" href="${n === 18 ? (core.isComplete(progress) ? '#/certificate' : '#/map') : `#/level/${n + 1}`}">${n === 18 ? (core.isComplete(progress) ? t.certificate : t.back) : t.forward(n + 1)}</a><a class="secondary" href="#/map">${t.map}</a></div>${links}</div></div>`, 'result');
-    } else {
-      show(`${bar(n)}<div class="chapter result card"><div class="chapter-tower">${towerPicture(n)}</div><div><h1 lang="${L}">${t.failed(score)}</h1>
-        <p class="lead" lang="${L}">${t.need}</p>${tally}${links}
-        <div class="actions" lang="${L}"><button class="primary" data-act="quiz-again">${t.again}</button></div></div></div>`, 'result');
-    }
+    return passed;
   }
+  function result() {
+    const z = quiz, n = z.n, c = chapters[n - 1], L = lang(), t = TEXT[L], score = z.run.score(), passed = record(z);
+    const tally = `<ol class="climb" lang="${L}">${t.stages.map((name, k) => `<li>${name}<span class="pips" role="img" aria-label="${z.run.right[k]} / 5">${[0, 1, 2, 3, 4].map((i) => `<i${i < z.run.right[k] ? ' class="on"' : ''}></i>`).join('')}</span></li>`).join('')}</ol>`;
+    const missed = [...new Set(z.run.history.filter((h) => !h.hit).map((h) => h.ref))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    if (!passed) {
+      show(`${bar(n)}<div class="chapter result card"><div class="chapter-tower">${towerPicture(n)}</div><div><h1 lang="${L}">${t.failed}</h1>
+        <p class="score" lang="${L}">${t.score(score)} ${t.need}</p>${tally}</div></div>`, 'result');
+      // The score is seen first, then the pop-up opens.
+      setTimeout(() => { if (quiz === z && app.dataset.screen === 'result') readAgain(n, score, missed); }, 1600);
+      return;
+    }
+    GITA.sound('conch', settings);
+    show(`${bar(n)}${confetti()}<div class="chapter result card"><div class="chapter-tower raise">${towerPicture(n)}</div><div>${stars(score, 'big')}<h1 lang="${L}">${t.done(n)}</h1>
+      <p class="score" lang="${L}">${t.score(score)}</p>${tally}
+      <blockquote><p>${c.learn.en}</p><p lang="hi">${c.learn.hi}</p></blockquote>
+      <div class="actions" lang="${L}"><a class="primary" href="${n === 18 ? (core.isComplete(progress) ? '#/certificate' : '#/map') : `#/level/${n + 1}`}">${n === 18 ? (core.isComplete(progress) ? t.certificate : t.back) : t.forward(n + 1)}</a><a class="secondary" href="#/map">${t.map}</a></div>
+      ${missed.length ? `<div class="review" lang="${L}"><h2>${t.review}</h2><ul>${missed.map((v) => `<li><a href="#/level/${n}/${v}">${t.shloka(v)}</a></li>`).join('')}</ul></div>` : ''}</div></div>`, 'result');
+  }
+
+  /* ---------- Read again, after a quiz that is not passed ---------- */
+  // Srila Prabhupada's own recorded voice. It plays from Vanipedia's YouTube channel, from the second he starts this sentence to the second he ends it.
+  const VOICE = {
+    words: 'Therefore, the conclusion is that Bhagavad-gītā is a transcendental literature which one should read very carefully.',
+    hindi: 'इसलिए निष्कर्ष यह है कि भगवद्गीता एक दिव्य ग्रन्थ है, जिसे बहुत ध्यान से पढ़ना चाहिए।',
+    page: 'https://vanipedia.org/wiki/Prabhupada_1079_-_Bhagavad-gita_is_a_Transcendental_Literature_Which_One_Should_Read_Very_Carefully',
+    clip: 'https://www.youtube-nocookie.com/embed/wfp14L4Yffc?start=411&end=431&rel=0&playsinline=1',
+  };
+  const again = document.body.appendChild(document.createElement('dialog'));
+  again.id = 'again'; again.setAttribute('aria-labelledby', 'again-title');
+  let restart = 0;   // the level that starts again when the pop-up closes
+  function readAgain(n, score, missed) {
+    const L = lang(), t = TEXT[L], refs = missed.map((v) => v.replace('-', '–'));
+    // YouTube does not play inside a page opened from a file, so there the link is the way to hear it.
+    const player = navigator.onLine && /^https?:$/.test(location.protocol)
+      ? `<iframe class="voice" src="${VOICE.clip}&autoplay=${settings.voiceOn ? 1 : 0}" title="${t.voice}" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '';
+    again.innerHTML = `<div lang="${L}"><div class="again-text"><h2 id="again-title">${t.again}</h2><p>${t.score(score)} ${t.need}</p>${player}
+      <blockquote><p lang="en">“${VOICE.words}”</p>${L === 'hi' ? `<p>${VOICE.hindi}</p>` : ''}</blockquote>
+      <p class="credit">${t.credit} <a href="${VOICE.page}" target="_blank" rel="noopener">${t.credit2}</a></p>
+      <p>${t.missedRefs((and) => refs.join(', ').replace(/, ([^,]*)$/, `${and}$1`))}</p></div>
+      <div class="dialog-actions"><button class="primary" data-act="close">${t.fromStart(GITA.content[n].verses[0].v)}</button></div></div>`;
+    restart = n;
+    again.showModal();
+    $('.primary', again).focus({ preventScroll: true });
+  }
+  // However the pop-up is closed, the chapter starts again. The quiz leaves the Back history, because it is closed now.
+  again.addEventListener('close', () => {
+    const n = restart; restart = 0; again.textContent = '';
+    if (n) { wantsToPlay = true; location.replace(`#/level/${n}/${GITA.content[n].verses[0].v}`); }
+  });
 
   /* ---------- Certificate ---------- */
   function certificateScreen() {
@@ -481,8 +528,9 @@
     d.innerHTML = `<h2 id="about-title">About this game</h2>
       <p>Gita Yatra covers all 700 shlokas of the Bhagavad Gita. The shloka numbers, groupings and the way each verse is understood follow <cite>Bhagavad-gita As It Is</cite> by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada.</p>
       <p>The short English meanings and Hindi explanations were written for this game. They are summaries, not his translation. Press “Show Srila Prabhupada’s translation” under any shloka to read his exact words and purport on <a href="https://vedabase.io/en/library/bg/" target="_blank" rel="noopener">Vedabase</a>.</p>
+      <p>When a quiz is not passed, you hear Srila Prabhupada himself, in a lecture from 1966. The recording plays from the YouTube channel of <a href="${VOICE.page}" target="_blank" rel="noopener">Vanipedia</a>.</p>
       <p>After your first visit the game also opens without the internet. To keep it on your phone, use “Install app” or “Add to Home Screen” in your browser’s menu.</p>
-      <p>Your progress is kept only in this browser. This is an independent study project and is not connected with the Bhaktivedanta Book Trust or Vedabase.</p>
+      <p>Your progress is kept only in this browser. This is an independent study project and is not connected with the Bhaktivedanta Book Trust, Vedabase or Vanipedia.</p>
       <div class="dialog-actions"><button class="primary" data-act="close">Close</button></div>`;
     d.showModal();
   }
@@ -509,7 +557,7 @@
     settings: openSettings, about: openAbout, close: (b) => b.closest('dialog').close(), retry: () => route(), print: () => window.print(),
     begin: () => { wantsToPlay = true; }, source: toggleSource, play: toggle, prev: () => move(-1), next: () => move(1),
     'first-arrow': nextArrow, 'next-arrow': nextArrow, 'check-line': checkLine, 'clear-line': () => { quiz.line = []; drawBuild(true); },
-    install: (b) => { if (installer) installer.prompt(); installer = null; b.remove(); }, 'quiz-again': () => go(`#/quiz/${quiz.n}`),
+    install: (b) => { if (installer) installer.prompt(); installer = null; b.remove(); },
     reset: (b) => {
       if (!resetArmed) { resetArmed = true; b.textContent = 'Press again to erase everything'; setTimeout(() => { resetArmed = false; if (b.isConnected) b.textContent = 'Erase my progress'; }, 5000); return; }
       resetArmed = false; progress = core.emptyProgress(); save(); lastLevel = 0; quiz = null; reader = null; $('#settings').close(); toast('Your progress is erased.'); go('#/map');
@@ -517,7 +565,7 @@
   };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, a');
-    if (!b) { if (e.target.matches('dialog') && !(bonus && !bonus.done)) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } return; }
+    if (!b) { if (e.target.matches('dialog') && e.target !== again && !(bonus && !bonus.done)) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } return; }
     if (b.classList.contains('locked')) { toast(`Level ${b.dataset.level} is locked. Complete every shloka of level ${b.dataset.level - 1} and pass its quiz to open it.`); return; }
     if (b.dataset.act) ACTIONS[b.dataset.act](b);
     else if (b.dataset.say) start(0, 0, b.dataset.say);
@@ -544,8 +592,9 @@
   /* ---------- Routes ---------- */
   let shownHash = null;
   function route() {
-    speech.stop(); shownHash = location.hash; bonus = null; clearInterval(waiting);
+    speech.stop(); shownHash = location.hash; bonus = null; restart = 0; clearInterval(waiting);
     if ($('#surprise').open) $('#surprise').close();
+    if (again.open) again.close();
     if (reader) reader.playing = false;
     const [, page, a, b] = location.hash.split('/'), n = Number(a);
     const valid = Number.isInteger(n) && n >= 1 && n <= 18;

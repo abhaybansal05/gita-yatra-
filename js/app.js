@@ -449,8 +449,8 @@
   /* ---------- Read again, after a quiz that is not passed ---------- */
   // Srila Prabhupada's own recorded voice. It plays from Vanipedia's YouTube channel, from the second he starts this sentence to the second he ends it.
   const VOICE = {
-    words: 'Therefore, the conclusion is that Bhagavad-gītā is a transcendental literature which one should read very carefully.',
-    hindi: 'इसलिए निष्कर्ष यह है कि भगवद्गीता एक दिव्य ग्रन्थ है, जिसे बहुत ध्यान से पढ़ना चाहिए।',
+    words: 'Bhagavad-gītā is a transcendental literature which one should read very carefully.',
+    hindi: 'भगवद्गीता एक दिव्य ग्रन्थ है, जिसे बहुत ध्यान से पढ़ना चाहिए।',
     page: 'https://vanipedia.org/wiki/Prabhupada_1079_-_Bhagavad-gita_is_a_Transcendental_Literature_Which_One_Should_Read_Very_Carefully',
     clip: 'https://www.youtube-nocookie.com/embed/wfp14L4Yffc?start=411&end=431&rel=0&playsinline=1',
   };

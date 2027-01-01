@@ -1,0 +1,8 @@
+{
+  "name": "gita-yatra",
+  "version": "1.0.0",
+  "description": "An 18-level game through every shloka of the Bhagavad Gita, with narration in Sanskrit, English and Hindi.",
+  "private": true,
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

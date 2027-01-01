@@ -1,0 +1,394 @@
+/* Screens, navigation and saved progress. */
+(function () {
+  'use strict';
+  const { core, scene, speech, chapters } = GITA;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const app = $('#app');
+  const SAVE_KEY = 'gita-yatra-progress', SETTINGS_KEY = 'gita-yatra-settings';
+  const preview = new URLSearchParams(location.search).get('unlock') === 'all';
+  const DEFAULTS = { voiceOn: true, speed: 1, volume: 1, auto: true, roman: true, sounds: true, voices: {} };
+
+  const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+  const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } };
+  let progress = core.cleanProgress(preview ? null : load(SAVE_KEY));
+  const settings = Object.assign({}, DEFAULTS, load(SETTINGS_KEY));
+  if (!settings.voices || typeof settings.voices !== 'object') settings.voices = {};
+  let warnedAboutSaving = false;
+  function save() {
+    if (preview || store(SAVE_KEY, progress) || warnedAboutSaving) return;
+    warnedAboutSaving = true;
+    toast('This browser is not saving data, so your progress will be lost when you close the page.');
+  }
+  const open = (n) => preview || core.isUnlocked(progress, n);
+  const quizOpen = (n) => preview || core.isQuizOpen(progress, n, chapters[n - 1].texts);
+
+  let toastTimer = 0;
+  function toast(text) { const t = $('#toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6500); }
+  const announce = (text) => { $('#live').textContent = text; };
+  const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+
+  const loading = {};
+  function loadChapter(n) {
+    if (GITA.content[n]) return Promise.resolve(GITA.content[n]);
+    return loading[n] = loading[n] || new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `data/chapter-${String(n).padStart(2, '0')}.js`;
+      s.onload = () => resolve(GITA.content[n]);
+      s.onerror = () => { delete loading[n]; s.remove(); reject(new Error('load')); };
+      document.head.append(s);
+    });
+  }
+
+  const ICON = {
+    play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>', prev: '<path d="M15.500 5L8 12l7.500 7"/>', next: '<path d="M8.500 5L16 12l-7.500 7"/>',
+    gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>',
+  };
+  const icon = (n) => `<svg viewBox="0 0 24 24" class="icon icon-${n}" aria-hidden="true" focusable="false">${ICON[n]}</svg>`;
+  const badge = preview ? '<span class="badge" title="Every level is open and progress is not saved">Preview</span>' : '';
+  function sky(n) {
+    const c = scene.colours(n), s = document.documentElement.style;
+    for (const k of ['top', 'mid', 'horizon', 'ground', 'stone']) s.setProperty(`--${k}`, c[k]);
+    document.body.className = n > 10 ? 'day' : 'night';
+  }
+  function bar(n) {
+    return `<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title"><a href="#/level/${n}">Level ${n}</a>${badge}</p>
+      <button class="text-button" data-act="settings">${icon('gear')}Settings</button></header>`;
+  }
+  function show(html, name) {
+    app.innerHTML = html; app.dataset.screen = name;
+    window.scrollTo(0, 0);
+    app.focus({ preventScroll: true });
+  }
+
+  /* ---------- Map ---------- */
+  function mapScreen() {
+    sky(1);
+    const now = core.currentLevel(progress), started = core.readCount(progress, 1) > 0, done = core.isComplete(progress);
+    const levels = chapters.map((c) => ({
+      n: c.n, texts: c.texts, passed: core.isPassed(progress, c.n), perfect: progress.best[c.n] === core.QUIZ_LENGTH,
+      lit: Array.from({ length: c.texts }, (_, i) => i < core.readCount(progress, c.n)), current: c.n === now,
+    }));
+    const stops = chapters.map((c) => {
+      const read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n);
+      const state = passed ? `Passed, ${progress.best[c.n]} of 10` : open(c.n) ? (read ? `${read} of ${c.texts} lamps lit` : `${c.texts} lamps to light`) : `Pass level ${c.n - 1} to open`;
+      return `<li style="left:${(scene.towerX(c.n) / scene.W * 100).toFixed(3)}%"><a class="stop${open(c.n) ? '' : ' locked'}" ${open(c.n) ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'} data-level="${c.n}"${c.n === now ? ' aria-current="step"' : ''}>
+        <span class="stop-n">Level ${c.n}</span><span class="stop-hi" lang="hi">${c.hindi}</span><span class="stop-state">${state}</span></a></li>`;
+    }).join('');
+    const label = done ? 'See your certificate' : started ? `Continue level ${now}` : 'Start level 1';
+    show(`<div class="map" tabindex="0" aria-label="The road through 18 levels. Scroll sideways."><div class="world" style="aspect-ratio:${scene.W}/${scene.H}">${scene.panorama(levels)}
+      <section class="title"><h1><span lang="hi">गीता यात्रा</span><span class="title-en">Gita Yatra</span></h1>
+        <p>Eighteen chapters, eighteen levels. Hear each shloka, its meaning in English and a short explanation in Hindi. Every shloka lights a lamp. Pass the quiz and the road moves on, from the night of doubt to full day.</p>
+        <div class="actions"><a class="primary" href="${done ? '#/certificate' : `#/level/${now}`}">${label}</a><button class="text-button" data-act="about">About this game</button></div></section>
+      <ol class="stops">${stops}</ol></div></div>
+      <div class="map-tools">${badge}<button class="text-button" data-act="settings">${icon('gear')}Settings</button></div>
+      <nav class="map-nav" aria-label="Move along the road"><button data-act="map-left" aria-label="Move left">${icon('prev')}</button><button data-act="map-here">Level ${now}</button><button data-act="map-right" aria-label="Move right">${icon('next')}</button></nav>`, 'map');
+    const map = $('.map');
+    if (started) map.scrollLeft = mapTarget(map, lastLevel || now);
+    map.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey || map.scrollHeight > map.clientHeight + 1) return;
+      e.preventDefault(); map.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1.4);
+    }, { passive: false });
+  }
+  let lastLevel = 0;
+  const mapTarget = (map, n) => $('.world', map).offsetWidth * scene.towerX(n) / scene.W - map.clientWidth / 2;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slide = (map, left) => map.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' });
+
+  /* ---------- Level start ---------- */
+  function levelScreen(n) {
+    sky(n); lastLevel = n;
+    const c = chapters[n - 1], read = core.readCount(progress, n), all = read >= c.texts;
+    const at = `#/level/${n}/read`;
+    show(`${bar(n)}<div class="chapter"><div class="chapter-tower">${towerPicture(n)}</div><div>
+      <h1><span lang="hi">${c.hindi}</span><span class="h-en">${c.title}</span></h1>
+      <p class="lead">${c.intro.en}</p><p class="lead" lang="hi">${c.intro.hi}</p>
+      <p class="fact">${c.shlokas} shlokas${c.shlokas !== c.texts ? `, read in ${c.texts} parts` : ''}. ${all ? 'All lamps are lit.' : read ? `${read} of ${c.texts} lamps are lit.` : 'Each one lights a lamp on this tower.'}</p>
+      <div class="actions">${all || preview ? `<a class="primary" href="#/quiz/${n}">${core.isPassed(progress, n) ? 'Take the quiz again' : 'Take the quiz'}</a>` : ''}
+        <a class="${all || preview ? 'secondary' : 'primary'}" data-act="begin" href="${at}">${all ? 'Hear the chapter again' : read ? 'Continue reading' : 'Start reading'}</a></div></div></div>`, 'chapter');
+  }
+  function towerPicture(n) {
+    const c = chapters[n - 1], h = scene.towerHeight(c.texts) + 100;
+    const state = { lit: Array.from({ length: c.texts }, (_, i) => i < core.readCount(progress, n)), passed: core.isPassed(progress, n), perfect: progress.best[n] === core.QUIZ_LENGTH };
+    return `<svg viewBox="-80 ${-h} 160 ${h + 4}" aria-hidden="true" focusable="false"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffb52e" stop-opacity=".75"/><stop offset=".45" stop-color="#ff7a1a" stop-opacity=".24"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient></defs>${scene.tower(0, 0, c.texts, scene.colours(n).stone, state)}</svg>`;
+  }
+
+  /* ---------- Reader ---------- */
+  let reader = null;   // {n, verses, i, position, step, playing, silentTold}
+  let wantsToPlay = false;
+  async function readScreen(n, slug) {
+    sky(n); lastLevel = n;
+    let chapter;
+    try { chapter = await loadChapter(n); } catch (e) { return failed(n); }
+    if (!location.hash.startsWith(`#/level/${n}/`)) return undefined;
+    const verses = chapter.verses, limit = preview ? verses.length - 1 : core.furthestIndex(progress, n, verses);
+    let i = verses.findIndex((v) => v.v === slug);
+    if (i < 0) i = core.readCount(progress, n) >= verses.length ? 0 : core.furthestIndex(progress, n, verses);
+    i = Math.min(i, limit);
+    const lamps = verses.map((v, k) => `<li><button class="lamp" data-go="${k}" aria-label="${core.verseName(v.v)}">${scene.flameIcon}<span>${v.v.replace('-', '–')}</span></button></li>`).join('');
+    reader = { n, verses, i, position: null, playing: false, told: reader && reader.told };
+    show(`${bar(n)}<article class="folio" id="folio"></article>
+      <div class="controls"><button class="round" data-act="prev" aria-label="Previous shloka">${icon('prev')}</button>
+        <button class="primary play" data-act="play"></button><button class="text-button next" data-act="next"></button></div>
+      <ol class="rail" aria-label="Shlokas in this level">${lamps}</ol>`, 'read');
+    verse(i, wantsToPlay);
+    wantsToPlay = false;
+    return undefined;
+  }
+  function failed(n) {
+    show(`${bar(n)}<div class="sheet"><h1>This level did not load</h1><p>Check your connection, then try again. Your progress is safe.</p><div class="actions"><button class="primary" data-act="retry">Try again</button></div></div>`, 'error');
+  }
+  const STEPS = [['sa', 'Shloka', 'Hear the shloka'], ['en', 'English', 'Hear the English meaning'], ['hi', 'हिंदी', 'Hear the Hindi explanation']];
+  function verse(i, play) {
+    speech.stop();
+    const r = reader, v = r.verses[i];
+    Object.assign(r, { i, position: null, playing: false, done: false });
+    const sa = v.s.map((p) => `${p.by ? `<p class="by">${p.by}</p>` : ''}<p class="shloka">${p.l.map((l) => l.replace(/\s*(।|॥.*॥)/g, '\u00a0<span class="red">$1</span>')).join('<br>')}</p>`).join('');
+    const roman = v.s.map((p) => p.l.map(core.toRoman).join('<br>')).join('<br>');
+    const body = { sa: `<div lang="sa">${sa}</div>${settings.roman ? `<p class="roman" lang="sa-Latn">${roman}</p>` : ''}`, en: `<p class="meaning">${v.en}</p>`, hi: `<p class="meaning" lang="hi">${v.hi}</p>` };
+    $('#folio').innerHTML = `<h1 class="ref">${core.verseName(v.v)}</h1>${STEPS.map(([k, name, say]) => `<section class="step step-${k}" data-step="${k}"><button class="speak" data-say="${k}" aria-label="${say}">${scene.flameIcon}<span${k === 'hi' ? ' lang="hi"' : ''}>${name}</span></button><div class="step-body">${body[k]}</div></section>`).join('')}
+      <p class="source"><a href="${core.vedabaseUrl(r.n, v.v)}" target="_blank" rel="noopener">Read the full translation and purport on Vedabase</a></p>`;
+    try { history.replaceState(null, '', `#/level/${r.n}/${v.v}`); } catch (e) { /* some embedded pages forbid this */ }
+    shownHash = location.hash;
+    window.scrollTo(0, 0);
+    announce(`${core.verseName(v.v)} of ${r.verses.length}`);
+    drawControls(); drawLamps(true);
+    if (play) start(0, 0);
+  }
+  function drawControls() {
+    const r = reader, last = r.i === r.verses.length - 1;
+    const resume = r.position && (r.position.segment || r.position.chunk);
+    $('[data-act=play]').innerHTML = r.playing ? `${icon('pause')}Pause` : `${icon('play')}${r.done ? 'Listen again' : resume ? 'Resume' : 'Listen'}`;
+    $('[data-act=prev]').disabled = r.i === 0;
+    $('[data-act=next]').innerHTML = last ? 'Go to the quiz' : `Next shloka${icon('next')}`;
+    $('.next').classList.toggle('ready', !!r.done);
+  }
+  function drawLamps(move) {
+    const r = reader, limit = preview ? 999 : core.furthestIndex(progress, r.n, r.verses);
+    document.querySelectorAll('.lamp').forEach((b, k) => {
+      const lit = core.isRead(progress, r.n, r.verses[k].v);
+      b.classList.toggle('lit', lit); b.disabled = k > limit;
+      b.setAttribute('aria-label', `${core.verseName(r.verses[k].v)}${lit ? ', heard' : ''}`);
+      if (k === r.i) { b.setAttribute('aria-current', 'true'); if (move) { const rail = $('.rail'); rail.scrollTo({ left: b.offsetLeft - rail.clientWidth / 2 + 20, behavior: calm() ? 'auto' : 'smooth' }); } } else b.removeAttribute('aria-current');
+    });
+  }
+  function glow(step) {
+    document.querySelectorAll('.step').forEach((s) => {
+      const on = s.dataset.step === step; s.classList.toggle('active', on);
+      if (!on || !step) return;
+      const b = s.getBoundingClientRect(), floor = $('.controls').getBoundingClientRect().top;
+      if (b.bottom > floor || b.top < 60) s.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    });
+    $('#folio').classList.toggle('reading', !!step);
+  }
+  function start(segment, chunk, onlyStep) {
+    const r = reader, me = r.verses[r.i], all = core.narration(me);
+    const parts = onlyStep ? all.filter((s) => s.step === onlyStep) : all;
+    r.playing = true; r.done = false; r.only = onlyStep || null; drawControls();
+    speech.play(parts, { segment, chunk }, settings, {
+      segment: glow,
+      position: (p) => { r.position = p; },
+      silent: (lang) => {
+        if (r.told) return; r.told = true;
+        toast(`Your device has no ${lang === 'en' ? 'English' : 'Hindi'} voice, so this part is shown without sound. See Settings for how to add one.`);
+      },
+      end: () => {
+        r.playing = false; r.position = null; glow(null);
+        if (onlyStep) { drawControls(); return; }
+        r.done = true; light(); drawControls();
+        if (r.i === r.verses.length - 1) { if (quizOpen(r.n)) toast('Every lamp on this tower is lit. The quiz is open.'); } else if (settings.auto) setTimeout(() => { if (reader === r && r.done && !r.playing && r.verses[r.i] === me && !document.querySelector('dialog[open]')) verse(r.i + 1, true); }, 1100);
+      },
+    });
+  }
+  function light() {
+    const r = reader;
+    if (!core.markRead(progress, r.n, r.verses[r.i].v)) return;
+    save(); drawLamps(false); GITA.sound('lamp', settings);
+    const lamp = document.querySelectorAll('.lamp')[r.i]; lamp.classList.add('new');
+  }
+  function pause() { if (!reader || !reader.playing) return; speech.stop(); reader.playing = false; drawControls(); }
+  function toggle() {
+    const r = reader;
+    if (r.playing) return pause();
+    const p = r.position || { segment: 0, chunk: 0 };
+    return start(p.segment, p.chunk, r.position ? r.only : null);
+  }
+  function move(by) {
+    const r = reader, playing = r.playing || (settings.auto && r.done);
+    if (by > 0) light();
+    if (by > 0 && r.i === r.verses.length - 1) { speech.stop(); if (quizOpen(r.n)) go(`#/quiz/${r.n}`); return; }
+    const to = r.i + by; if (to < 0) return;
+    verse(to, playing);
+  }
+
+  /* ---------- Quiz ---------- */
+  let quiz = null; const seen = {};
+  async function quizScreen(n) {
+    sky(n); lastLevel = n;
+    let chapter;
+    try { chapter = await loadChapter(n); } catch (e) { return failed(n); }
+    if (location.hash !== `#/quiz/${n}`) return undefined;
+    seen[n] = seen[n] || new Set();
+    quiz = { n, chapter, list: core.buildQuiz(chapter, seen[n]), i: -1, hits: [], picked: null };
+    show(`${bar(n)}<div class="quiz intro-quiz"><div class="range">${scene.fish()}</div><div><h1>Hit the eye of the fish</h1>
+      <p class="lead">Arjuna won his contest by looking at nothing but the eye. You have ten arrows, one for each question about level ${n}. Hit the eye seven times to ${n < 18 ? `open level ${n + 1}` : 'finish the yatra'}.</p>
+      <p class="lead" lang="hi">अर्जुन को केवल मछली की आँख दिखती थी। दस प्रश्न, दस बाण। सात सही उत्तर देकर आगे बढ़िए।</p>
+      <div class="actions"><button class="primary" data-act="first-arrow">Take the first arrow</button></div></div></div>`, 'quiz');
+    return undefined;
+  }
+  function question() {
+    const z = quiz, q = z.list[z.i]; z.picked = null;
+    const shloka = q.kind === 'match' ? `<p class="shloka small" lang="sa">${z.chapter.verses.find((v) => v.v === q.ref).s[0].l.join('<br>')}</p>` : '';
+    const arrows = z.list.map((_, k) => `<li class="${k < z.hits.length ? (z.hits[k] ? 'hit' : 'missed') : k === z.i ? 'now' : ''}"></li>`).join('');
+    show(`${bar(z.n)}<div class="quiz"><div class="range">${scene.fish()}<ol class="arrows" aria-label="${z.hits.filter(Boolean).length} hits from ${z.hits.length} arrows">${arrows}</ol><p class="count">${z.hits.filter(Boolean).length} of 7 hits needed</p></div>
+      <div class="ask"><h1 class="question"><span class="sr">Question ${z.i + 1} of 10. </span>${q.q}</h1>${shloka}
+      <div class="options">${q.options.map((o, k) => `<button class="option${q.kind === 'match' ? ' long' : ''}" data-pick="${k}"><span class="key" aria-hidden="true">${k + 1}</span><span>${o}</span></button>`).join('')}</div><div class="after" id="after"></div></div></div>`, 'quiz');
+  }
+  function pick(k) {
+    const z = quiz, q = z.list[z.i];
+    if (z.picked !== null || !q.options[k]) return;
+    z.picked = k; const hit = k === q.answer; z.hits.push(hit);
+    document.querySelectorAll('.option').forEach((b, j) => { b.disabled = true; if (j === q.answer) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
+    const sway = $('.sway'); sway.style.transform = getComputedStyle(sway).transform; sway.getBoundingClientRect();
+    $('.target').classList.add('shot', hit ? 'hit' : 'miss'); sway.style.transform = 'none';
+    GITA.sound('bow', settings); GITA.sound(hit ? 'hit' : 'miss', settings);
+    const mark = $('.arrows').children[z.i]; mark.className = hit ? 'hit' : 'missed';
+    $('.count').textContent = `${z.hits.filter(Boolean).length} of 7 hits needed`;
+    const v = z.chapter.verses.find((x) => x.v === q.ref), end = z.i === z.list.length - 1;
+    $('#after').innerHTML = `<p class="verdict">${hit ? 'You hit the eye.' : `Missed. The answer is: ${q.options[q.answer]}${/[.!?]$/.test(q.options[q.answer]) ? '' : '.'}`}</p>${q.kind === 'match' ? '' : `<p>${core.verseName(v.v)}: ${v.en}</p>`}<p lang="hi">${v.hi}</p><button class="primary" data-act="next-arrow">${end ? 'See your result' : 'Next arrow'}</button>`;
+    announce($('.verdict').textContent);
+    const b = $('#after button'); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+  }
+  function nextArrow() { quiz.i++; if (quiz.i < quiz.list.length) question(); else result(); }
+
+  function result() {
+    const z = quiz, n = z.n, c = chapters[n - 1], score = z.hits.filter(Boolean).length, passed = core.saveScore(progress, n, score);
+    save(); z.over = true;
+    const review = [...new Set(z.list.filter((q, k) => !z.hits[k]).map((q) => q.ref))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    const links = review.length ? `<div class="review"><h2>${passed ? 'Worth hearing once more' : 'Hear these again'}</h2><ul>${review.map((v) => `<li><a href="#/level/${n}/${v}">${core.verseName(v)}</a></li>`).join('')}</ul></div>` : '';
+    if (passed) {
+      GITA.sound('conch', settings);
+      show(`${bar(n)}<div class="chapter result"><div class="chapter-tower raise">${towerPicture(n)}</div><div><h1>${n === 18 ? 'You have completed the Gita' : `Level ${n} is complete`}</h1>
+        <p class="score">${score} of 10 arrows hit the eye.${score === 10 ? ' The crown of this tower is now gold.' : ''}</p>
+        <blockquote><p>${c.learn.en}</p><p lang="hi">${c.learn.hi}</p></blockquote>
+        <div class="actions"><a class="primary" href="${n === 18 ? (core.isComplete(progress) ? '#/certificate' : '#/map') : `#/level/${n + 1}`}">${n === 18 ? (core.isComplete(progress) ? 'Get your certificate' : 'Back to the map') : `Go to level ${n + 1}`}</a><a class="secondary" href="#/map">See the map</a></div>${links}</div></div>`, 'result');
+    } else {
+      show(`${bar(n)}<div class="chapter result"><div class="chapter-tower">${towerPicture(n)}</div><div><h1>${score} of 10 hit the eye</h1>
+        <p class="lead">You need seven to pass. Your lamps stay lit, and the next try brings different questions.</p>
+        <p class="lead" lang="hi">सात सही उत्तर चाहिए। इन श्लोकों को फिर सुनिए और दोबारा प्रयास कीजिए।</p>${links}
+        <div class="actions"><button class="primary" data-act="quiz-again">Try the quiz again</button></div></div></div>`, 'result');
+    }
+  }
+
+  /* ---------- Certificate ---------- */
+  function certificateScreen() {
+    sky(18);
+    if (!preview && !core.isComplete(progress)) return go('#/map');
+    const total = chapters.reduce((s, c) => s + (progress.best[c.n] || 0), 0);
+    show(`<header class="bar no-print"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title">${badge}</p><span></span></header>
+      <div class="certificate"><div class="cert-art"><svg viewBox="-90 -212 335 216" aria-hidden="true">${scene.chariot()}</svg></div>
+      <h1 lang="hi">गीता यात्रा पूर्ण</h1><p>This certifies that</p><p class="cert-name" id="cert-name"></p>
+      <p>heard all 700 shlokas of the Bhagavad Gita and passed the quiz of each of its 18 chapters${total ? `, with ${total} of 180 arrows on the mark` : ''}.</p>
+      <p class="shloka small" lang="sa">यत्र योगेश्वरः कृष्णो यत्र पार्थो धनुर्धरः ।<br>तत्र श्रीर्विजयो भूतिर्ध्रुवा नीतिर्मतिर्मम <span class="red">॥ १८.७८ ॥</span></p>
+      <p class="cert-date">${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <div class="cert-form no-print"><label for="name">Name on the certificate</label><input id="name" maxlength="60" autocomplete="name"><button class="primary" data-act="print">Print or save as PDF</button></div>`, 'certificate');
+    const input = $('#name'), out = $('#cert-name');
+    input.value = progress.name; out.textContent = progress.name || 'A seeker of the Gita';
+    input.addEventListener('input', () => { progress.name = input.value.trim(); out.textContent = progress.name || 'A seeker of the Gita'; save(); });
+    return undefined;
+  }
+
+  /* ---------- Dialogs ---------- */
+  async function openSettings() {
+    pause();
+    await speech.ready();
+    const pickVoice = (lang, name) => {
+      const list = speech.candidates(lang);
+      if (!list.length) return lang === 'sa' ? '' : `<p class="hint">This device has no ${name} voice, so ${lang === 'hi' ? 'the shloka and the Hindi explanation are' : 'that part is'} paced without sound. ${lang === 'hi' ? 'Chrome or Microsoft Edge on a computer with an internet connection has a Hindi voice. You can also add Hindi in your device settings, under speech or text-to-speech.' : ''}</p>`;
+      const chosen = speech.voiceFor(lang, settings.voices[lang]);
+      return `<label class="field"><span>${name} voice</span><select data-voice="${lang}">${list.map((v) => `<option></option>`).join('')}</select></label>`.replace('<select', `<select data-chosen="${list.indexOf(chosen)}"`);
+    };
+    const check = (key, text) => `<label class="check"><input type="checkbox" data-set="${key}"${settings[key] ? ' checked' : ''}><span>${text}</span></label>`;
+    const d = $('#settings');
+    d.innerHTML = `<h2 id="settings-title">Settings</h2>
+      ${check('voiceOn', 'Read aloud')}${check('auto', 'Go to the next shloka by itself')}${check('roman', 'Show the shloka in roman letters')}${check('sounds', 'Bell, bow and conch sounds')}
+      <label class="field"><span>Reading speed</span><input type="range" min="0.6" max="1.5" step="0.1" data-range="speed" value="${settings.speed}"></label>
+      <label class="field"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-range="volume" value="${settings.volume}"></label>
+      ${pickVoice('sa', 'Shloka')}${pickVoice('en', 'English')}${pickVoice('hi', 'Hindi')}
+      <div class="dialog-actions"><button class="primary" data-act="close">Done</button>${preview ? '' : '<button class="danger" data-act="reset">Erase my progress</button>'}</div>`;
+    d.querySelectorAll('select').forEach((s) => {
+      const list = speech.candidates(s.dataset.voice);
+      [...s.options].forEach((o, k) => { o.textContent = list[k].name; o.value = list[k].voiceURI; });
+      s.selectedIndex = +s.dataset.chosen;
+    });
+    if (!d.open) d.showModal();
+  }
+  function openAbout() {
+    const d = $('#about');
+    d.innerHTML = `<h2 id="about-title">About this game</h2>
+      <p>Gita Yatra covers all 700 shlokas of the Bhagavad Gita. The shloka numbers, groupings and the way each verse is understood follow <cite>Bhagavad-gita As It Is</cite> by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada.</p>
+      <p>The short English meanings and Hindi explanations were written for this game. They are summaries, not his translation. Every shloka links to his full translation and purport on <a href="https://vedabase.io/en/library/bg/" target="_blank" rel="noopener">Vedabase</a>. Please read them there.</p>
+      <p>Your progress is kept only in this browser. This is an independent study project and is not connected with the Bhaktivedanta Book Trust or Vedabase.</p>
+      <div class="dialog-actions"><button class="primary" data-act="close">Close</button></div>`;
+    d.showModal();
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.set) { settings[t.dataset.set] = t.checked; if (t.dataset.set === 'roman' && reader && app.dataset.screen === 'read') { const keep = reader.position; verse(reader.i, false); reader.position = keep; drawControls(); } }
+    else if (t.dataset.range) settings[t.dataset.range] = +t.value;
+    else if (t.dataset.voice) settings.voices[t.dataset.voice] = t.value;
+    else return;
+    store(SETTINGS_KEY, settings);
+  });
+
+  /* ---------- Input ---------- */
+  let resetArmed = false;
+  const ACTIONS = {
+    settings: openSettings, about: openAbout, close: (b) => b.closest('dialog').close(), retry: () => route(), print: () => window.print(),
+    begin: () => { wantsToPlay = true; }, play: toggle, prev: () => move(-1), next: () => move(1),
+    'first-arrow': nextArrow, 'next-arrow': nextArrow, 'quiz-again': () => go(`#/quiz/${quiz.n}`),
+    'map-left': () => { const m = $('.map'); slide(m, m.scrollLeft - m.clientWidth * .7); }, 'map-right': () => { const m = $('.map'); slide(m, m.scrollLeft + m.clientWidth * .7); },
+    'map-here': () => { const m = $('.map'); slide(m, mapTarget(m, core.currentLevel(progress))); },
+    reset: (b) => {
+      if (!resetArmed) { resetArmed = true; b.textContent = 'Press again to erase everything'; setTimeout(() => { resetArmed = false; if (b.isConnected) b.textContent = 'Erase my progress'; }, 5000); return; }
+      resetArmed = false; progress = core.emptyProgress(); save(); lastLevel = 0; quiz = null; reader = null; $('#settings').close(); toast('Your progress is erased.'); go('#/map');
+    },
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button, a');
+    if (!b) { if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } return; }
+    if (b.classList.contains('locked')) { toast(`Level ${b.dataset.level} opens when you pass the quiz of level ${b.dataset.level - 1}.`); return; }
+    if (b.dataset.act) ACTIONS[b.dataset.act](b);
+    else if (b.dataset.say) start(0, 0, b.dataset.say);
+    else if (b.dataset.go) verse(+b.dataset.go, reader.playing);
+    else if (b.dataset.pick) pick(+b.dataset.pick);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.matches('input, select')) return;
+    const screen = app.dataset.screen;
+    if (screen === 'read') {
+      if (e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); toggle(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+    } else if (screen === 'quiz' && quiz && quiz.i >= 0 && quiz.picked === null && /^[1-4]$/.test(e.key)) pick(+e.key - 1);
+    else if (screen === 'map' && e.key === 'Enter' && e.target.classList.contains('locked')) e.target.click();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && matchMedia('(pointer: coarse)').matches) pause(); });
+  window.addEventListener('pagehide', () => speech.stop());
+
+  /* ---------- Routes ---------- */
+  let shownHash = null;
+  function route() {
+    speech.stop(); shownHash = location.hash;
+    if (reader) reader.playing = false;
+    const [, page, a, b] = location.hash.split('/'), n = Number(a);
+    const valid = Number.isInteger(n) && n >= 1 && n <= 18;
+    if (page === 'certificate') return certificateScreen();
+    if (valid && (page === 'level' || page === 'quiz')) {
+      if (!open(n)) { toast(`Level ${n} opens when you pass the quiz of level ${n - 1}.`); return go('#/map'); }
+      if (page === 'quiz') { if (quizOpen(n)) return quizScreen(n); toast('Hear every shloka in this level first. Then the quiz opens.'); return go(`#/level/${n}`); }
+      return b ? readScreen(n, b) : levelScreen(n);
+    }
+    return mapScreen();
+  }
+  window.addEventListener('hashchange', () => { if (location.hash !== shownHash) route(); });
+  route();
+})();

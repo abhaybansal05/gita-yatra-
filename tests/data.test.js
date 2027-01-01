@@ -40,13 +40,15 @@ test('every shloka is present, in order, with all three readings', () => {
   }
 });
 
-test('every quiz question has one answer, three other options and a real shloka', () => {
+test('every written question has one answer and three other options in both languages, and a real shloka', () => {
   for (const c of chapters) {
-    const { quiz, verses } = content[c.n];
-    assert.ok(quiz.length >= 12, `level ${c.n}`);
-    for (const q of quiz) {
-      assert.equal(new Set([q.a, ...q.w]).size, 4, q.q);
-      assert.ok(verses.some((v) => v.v === q.ref), q.q);
+    const { quiz, hard, verses } = content[c.n];
+    assert.ok(quiz.length >= 12 && hard.length >= 6, `level ${c.n}`);
+    for (const q of [...quiz, ...hard]) {
+      for (const lang of ['en', 'hi']) assert.equal(new Set([q[lang].a, ...q[lang].w]).size, 4, q[lang].q);
+      assert.match(q.hi.q, /[\u0900-\u097f]/);
+      assert.ok(!/[\u0900-\u097f]/.test(JSON.stringify(q.en)), q.en.q);
+      assert.ok(verses.some((v) => v.v === q.ref), q.en.q);
     }
   }
 });
@@ -55,4 +57,13 @@ test('every file the page loads exists', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const [, file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
+});
+
+test('the offline copy holds every file of the game', () => {
+  const root = path.join(__dirname, '..');
+  const listed = [...fs.readFileSync(path.join(root, 'sw.js'), 'utf8').match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (let n = 1; n <= 18; n++) listed.push(`data/chapter-${String(n).padStart(2, '0')}.js`);
+  const needed = ['js', 'css', 'data', 'assets'].flatMap((d) => fs.readdirSync(path.join(root, d), { recursive: true }).map((f) => `${d}/${String(f).replaceAll('\\', '/')}`)).filter((f) => /\.(js|css|woff2|svg|png)$/.test(f));
+  assert.deepEqual(needed.filter((f) => !listed.includes(f)), []);
+  for (const f of listed) assert.ok(f === './' || fs.existsSync(path.join(root, f)), f);
 });

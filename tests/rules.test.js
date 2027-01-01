@@ -2,16 +2,16 @@
 const test = require('node:test');
 const assert = require('node:assert');
 global.GITA = require('../js/core.js');
-require('../data/chapter-01.js');
-require('../data/chapter-12.js');
-const { core, content } = global.GITA;
+require('../js/quiz.js');
+for (let n = 1; n <= 18; n++) require(`../data/chapter-${String(n).padStart(2, '0')}.js`);
+const { core, quiz, content } = global.GITA;
 
 test('only level 1 is open at the start, and each pass opens one more', () => {
   const p = core.emptyProgress();
   assert.deepEqual([1, 2, 18].map((n) => core.isUnlocked(p, n)), [true, false, false]);
-  assert.equal(core.saveScore(p, 1, 6), false);
+  assert.equal(core.saveScore(p, 1, 7), false);
   assert.equal(core.isUnlocked(p, 2), false);
-  assert.equal(core.saveScore(p, 1, 7), true);
+  assert.equal(core.saveScore(p, 1, 8), true);
   assert.equal(core.isUnlocked(p, 2), true);
   assert.equal(core.isUnlocked(p, 3), false);
   assert.equal(core.currentLevel(p), 2);
@@ -36,39 +36,105 @@ test('the quiz opens only after every shloka, and shlokas open in order', () => 
 
 test('the game is complete only when all 18 quizzes are passed', () => {
   const p = core.emptyProgress();
-  for (let n = 1; n <= 17; n++) core.saveScore(p, n, 7);
+  for (let n = 1; n <= 17; n++) core.saveScore(p, n, 8);
   assert.equal(core.isComplete(p), false);
-  core.saveScore(p, 18, 10);
+  core.saveScore(p, 18, 15);
   assert.equal(core.isComplete(p), true);
 });
 
 test('damaged saved data is cleaned', () => {
   for (const bad of [null, 5, 'x', [], { read: 1, best: 'a' }]) assert.deepEqual(core.cleanProgress(bad), core.emptyProgress());
-  const p = core.cleanProgress({ read: { 1: ['1', '1', 4], 99: ['1'] }, best: { 1: 700, 2: 8 }, name: 'x'.repeat(200) });
+  const p = core.cleanProgress({ read: { 1: ['1', '1', 4], 99: ['1'] }, best: { 1: 700, 2: 8 }, v: 2, name: 'x'.repeat(200) });
   assert.deepEqual(p.read, { 1: ['1'] });
   assert.deepEqual(p.best, { 2: 8 });
   assert.equal(p.name.length, 60);
 });
 
-test('each quiz has ten different questions with correctly marked answers', () => {
-  for (const c of [content[1], content[12]]) {
-    for (let i = 0; i < 200; i++) {
-      const quiz = core.buildQuiz(c, new Set());
-      assert.equal(quiz.length, core.QUIZ_LENGTH);
-      assert.equal(new Set(quiz.map((q) => q.q + q.ref)).size, 10);
-      for (const q of quiz) {
-        assert.equal(new Set(q.options).size, 4);
-        const right = q.kind === 'match' ? c.verses.find((v) => v.v === q.ref).en : c.quiz.find((x) => x.q === q.q).a;
-        assert.equal(q.options[q.answer], right);
-      }
+test('results from the old ten-question quiz keep their pass and stars', () => {
+  const p = core.cleanProgress({ read: {}, best: { 1: 7, 2: 8, 3: 9, 4: 10, 5: 6, 6: 0 } });
+  assert.deepEqual(p.best, { 1: 8, 2: 11, 3: 12, 4: 15, 5: 6, 6: 0 });
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => core.starCount(p.best[n])), [1, 2, 2, 3, 0]);
+  assert.deepEqual(core.cleanProgress(JSON.parse(JSON.stringify(p))), p);
+});
+
+const play = (c, hits, seen) => { const z = quiz.create(c, seen); const list = []; while (!z.over()) { list.push(z.next()); z.answer(hits(list.length - 1, z)); } return { z, list }; };
+const chapters = Object.values(content);
+
+test('a perfect quiz is five easy, five medium and five hard questions', () => {
+  for (const c of chapters) {
+    const { z, list } = play(c, () => true);
+    assert.deepEqual(list.map((q) => q.stage), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
+    assert.equal(z.score(), 15);
+  }
+});
+
+test('a wrong answer brings another question of the same difficulty', () => {
+  const wrong = play(content[2], () => false);
+  assert.ok(wrong.list.every((q) => q.stage === 0)); assert.equal(wrong.list.length, 15); assert.equal(wrong.z.passed(), false);
+  const { list } = play(content[2], (i) => i !== 2 && i !== 7);
+  assert.deepEqual(list.map((q) => q.stage), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2]);
+  assert.equal(play(content[2], (i) => i < 7).z.passed(), false);
+  assert.equal(play(content[2], (i) => i < 8).z.passed(), true);
+});
+
+test('questions are sound in every chapter, and the pattern changes every time', () => {
+  for (const c of chapters) {
+    for (let t = 0; t < 40; t++) {
+      const { list } = play(c, () => Math.random() < [1, 0.7, 0.3, 0][t % 4]);
+      list.forEach((q, i) => {
+        const at = `${c.n}.${q.ref} ${q.kind}`;
+        if (i) assert.notEqual(q.look, list[i - 1].look, at);
+        assert.ok(c.verses.some((v) => v.v === q.ref), at);
+        for (const lang of ['en', 'hi']) {
+          assert.ok(q.prompt[lang], at);
+          if (q.kind === 'build') continue;
+          assert.equal(new Set(q.options[lang]).size, q.options[lang].length, at);
+          assert.ok(q.options[lang].every(Boolean) && q.answer >= 0 && q.answer < q.options[lang].length, at);
+          if (q.sa) assert.ok(!/[॥०-९]/.test(q.options[lang].join('')), at);
+        }
+        const v = c.verses.find((o) => o.v === q.ref), right = q.options && q.options.en[q.answer], text = v.s.flatMap((p) => p.l).join(' ');
+        if (['match', 'twin', 'pair', 'after'].includes(q.kind)) assert.equal(right, v.en, at);
+        if (['fill', 'deepfill'].includes(q.kind)) assert.ok(text.includes(right) && !q.show.join(' ').split(' ').includes(right) || text.split(right).length > 2, at);
+        if (q.kind === 'partner') assert.ok(text.replace(/- /g, '').includes(right.split('\n')[0]), at);
+        if (q.kind === 'build') { assert.ok(text.includes(q.line), at); assert.deepEqual(q.words.slice().sort(), q.line.split(' ').sort()); assert.notEqual(q.words.join(' '), q.line); }
+      });
     }
   }
 });
 
-test('a second try asks the unused questions first', () => {
-  const seen = new Set(); const bank = content[1].quiz.length;
-  const asked = new Set([...core.buildQuiz(content[1], seen), ...core.buildQuiz(content[1], seen)].filter((q) => q.kind === 'bank').map((q) => q.q));
-  assert.equal(asked.size, Math.min(16, bank));
+test('no question repeats within a quiz, and a second try brings new hard ones', () => {
+  for (const c of chapters) {
+    const seen = new Set(); const all = [];
+    for (let t = 0; t < 2; t++) {
+      const { list } = play(c, () => true, seen);
+      const keys = list.map((q) => [q.kind, q.ref, q.prompt.en, q.line || (q.text && q.text.en) || q.options.en[q.answer]].join('|'));
+      assert.equal(new Set(keys).size, 15, `chapter ${c.n}`);
+      all.push(...list.filter((q) => q.kind === 'close').map((q) => q.prompt.en));
+    }
+    assert.equal(new Set(all).size, all.length, `chapter ${c.n}`);
+  }
+});
+
+test('earlier questions do not show the shloka of a hard question that is still to come', () => {
+  for (const c of chapters) {
+    for (let t = 0; t < 10; t++) {
+      const { list } = play(c, () => true);
+      list.forEach((q, i) => { if (q.kind === 'close') assert.ok(!list.slice(0, i).some((o) => o.ref === q.ref && o.kind !== 'close'), `${c.n}.${q.ref}`); });
+    }
+  }
+});
+
+test('surprise questions come every tenth shloka and ask about what was just heard', () => {
+  for (const c of chapters) {
+    const p = core.emptyProgress();
+    c.verses.forEach((v, i) => {
+      core.markRead(p, c.n, v.v);
+      if (!core.isCheckpoint(p, c.n, c.verses.length)) return;
+      assert.equal((i + 1) % 10, 0);
+      const recent = c.verses.slice(i - 9, i + 1).map((o) => o.v), q = quiz.surprise(c, recent);
+      assert.ok(q && recent.includes(q.ref), `${c.n} after ${i + 1}`);
+    });
+  }
 });
 
 test('roman letters follow the scholarly spelling', () => {

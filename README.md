@@ -4,15 +4,32 @@ A browser game with 18 levels, one for each chapter of the Bhagavad Gita.
 
 1. Each shloka appears with a short English meaning and a Hindi explanation.
 2. The game reads the shloka aloud, then the English meaning, then the Hindi explanation.
-3. Every shloka you hear lights a lamp on that level's tower.
-4. When all the lamps are lit, the quiz opens: ten questions, seven correct answers to pass.
-5. Passing opens the next level on the map and earns one to three stars. Passing level 18 gives you a certificate.
+3. Every shloka you hear lights a lamp on that level's tower. The next one opens when the reading ends, or after enough time to read it yourself.
+4. After every ten shlokas a surprise question gives you the chance to win a lotus. A wrong answer costs nothing.
+5. When all the lamps are lit, the quiz opens: fifteen questions, eight correct answers to pass.
+6. Passing opens the next level on the map and earns stars: one for 8, two for 11, three for 14 or 15. Passing level 18 gives you a certificate.
 
-All 700 shlokas are included, with 250 written quiz questions plus "What does this shloka say?" questions made from the verses.
+All 700 shlokas are included.
+
+## The quiz
+
+Questions climb through three stages: easy, medium and hard. Five right answers open the next stage, so a perfect quiz is five of each. After a wrong answer the next question stays at the same difficulty.
+
+There are 13 kinds of question, and the same kind of task never comes twice in a row.
+
+| Stage | Kinds |
+| --- | --- |
+| Easy | Choose the answer, right or wrong, who is speaking, two meanings for one shloka |
+| Medium | Shloka to meaning, meaning to shloka, missing word, put the words in order |
+| Hard | Four nearly identical answers, complete the shloka, four closely related meanings, lookalike words, what comes next |
+
+The quiz can be played in English or Hindi, and you can switch in the middle of a question. There are 250 easy and 109 hard questions written for the game, each in both languages. The others are made from the shlokas themselves, so they change on every try.
 
 ## Play
 
 Open `index.html` in a browser. There is nothing to install or build.
+
+Online, the game keeps a copy of itself after the first visit, so it also opens without the internet. Use "Install app" or "Add to Home Screen" in the browser's menu to keep it on a phone or computer.
 
 Narration uses the voices in your browser and device. The Sanskrit is read by a Hindi voice, because browsers rarely have a Sanskrit one. If there is no Hindi voice, that text is shown and paced without sound. You can choose voices in Settings.
 
@@ -20,19 +37,26 @@ Narration uses the voices in your browser and device. The Sanskrit is read by a 
 | --- | --- |
 | Space | Listen or pause |
 | Left, Right | Previous or next shloka |
-| 1 to 4 | Answer a quiz question |
+| 1 to 4 | Answer a question |
 
 To look at every level without playing through, add `?unlock=all` to the address. Progress is not saved in that mode.
 
 ## Put it online
 
-In the GitHub repository, open Settings, then Pages, choose "Deploy from a branch", and pick `main` and `/ (root)`. On a free GitHub account the repository must be public for this.
+GitHub Pages serves the `gh-pages` branch. To publish the current version:
+
+```
+git push origin main
+git push origin main:gh-pages
+```
 
 ## Files
 
 - `data/`: chapter names and, for each level, the shlokas, meanings and questions
-- `js/core.js`: the rules (unlocking, quizzes, progress, roman letters)
+- `js/core.js`: the rules (unlocking, stars, progress, roman letters)
+- `js/quiz.js`: the kinds of question and how the difficulty climbs
 - `js/app.js`: screens and navigation; `js/scene.js`: artwork; `js/speech.js`: narration; `js/sound.js`: sound effects
+- `sw.js` and `manifest.webmanifest`: offline play and installing. A new file must be added to the list in `sw.js`; a test checks this.
 - `tests/`: run with `npm test` (Node 20 or later)
 
 ## Sources and credits

@@ -1,0 +1,17 @@
+{
+  "name": "Gita Yatra",
+  "short_name": "Gita Yatra",
+  "description": "Hear every shloka of the Bhagavad Gita and pass a quiz to open each of 18 levels.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#7fdc7a",
+  "theme_color": "#ee3a82",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

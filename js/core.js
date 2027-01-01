@@ -5,9 +5,11 @@
   GITA.content = {};
   GITA.addChapter = (c) => { GITA.content[c.n] = c; };
 
-  const QUIZ_LENGTH = 10;
-  const PASS_MARK = 7;
-  const MATCH_QUESTIONS = 2;
+  const QUIZ_LENGTH = 15;
+  const PASS_MARK = 8;
+  const CHECKPOINT = 10;       // shlokas between two surprise questions
+  // The first quizzes had ten questions and a pass mark of seven. Old results keep their pass and their stars.
+  const OLD_SCORES = { 7: 8, 8: 11, 9: 12, 10: 15 };
 
   /* ---------- Devanagari to roman letters (IAST) ---------- */
   const VOWELS = { अ: 'a', आ: 'ā', इ: 'i', ई: 'ī', उ: 'u', ऊ: 'ū', ऋ: 'ṛ', ॠ: 'ṝ', ऌ: 'ḷ', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au', ॐ: 'oṁ' };
@@ -74,7 +76,7 @@
   }
 
   /* ---------- Progress ---------- */
-  const emptyProgress = () => ({ read: {}, best: {}, name: '' });
+  const emptyProgress = () => ({ v: 2, read: {}, best: {}, lotus: {}, name: '' });
 
   function cleanProgress(raw) {
     const p = emptyProgress();
@@ -82,8 +84,10 @@
     for (let n = 1; n <= 18; n++) {
       const read = raw.read && raw.read[n];
       if (Array.isArray(read)) p.read[n] = [...new Set(read.filter((v) => typeof v === 'string'))];
-      const best = raw.best && raw.best[n];
-      if (Number.isInteger(best) && best >= 0 && best <= QUIZ_LENGTH) p.best[n] = best;
+      const best = raw.best && raw.best[n], limit = raw.v === 2 ? QUIZ_LENGTH : 10;
+      if (Number.isInteger(best) && best >= 0 && best <= limit) p.best[n] = raw.v === 2 ? best : OLD_SCORES[best] || best;
+      const lotus = raw.lotus && raw.lotus[n];
+      if (Number.isInteger(lotus) && lotus > 0 && lotus <= 7) p.lotus[n] = lotus;
     }
     if (typeof raw.name === 'string') p.name = raw.name.slice(0, 60);
     return p;
@@ -119,7 +123,16 @@
     return i === -1 ? verses.length - 1 : i;
   }
 
-  /* ---------- Quiz ---------- */
+  // One star for passing, two for 11 hits, three for 14 or 15.
+  const starCount = (score) => (score >= 14 ? 3 : score >= 11 ? 2 : score >= PASS_MARK ? 1 : 0);
+
+  // A surprise question comes after every tenth shloka, but not when the quiz is about to open anyway.
+  const isCheckpoint = (p, n, texts) => { const k = readCount(p, n); return k > 0 && k % CHECKPOINT === 0 && texts - k >= 3; };
+  const lotusCount = (p) => Object.values(p.lotus).reduce((a, b) => a + b, 0);
+
+  // Seconds to stay with a shloka before it can count as read without being heard.
+  const readingSeconds = (verse) => Math.round(Math.min(14, Math.max(5, verse.en.length * 0.045)));
+
   function shuffle(list, random = Math.random) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -129,39 +142,13 @@
     return a;
   }
 
-  function withOptions(q, random) {
-    const options = shuffle([q.a, ...q.w], random);
-    return { kind: q.kind || 'bank', q: q.q, ref: q.ref, options, answer: options.indexOf(q.a) };
-  }
-
-  // Questions the player has not seen come first; `seen` is a Set that this function keeps up to date.
-  function buildQuiz(chapter, seen = new Set(), random = Math.random) {
-    const bank = shuffle(chapter.quiz, random);
-    const fresh = bank.filter((q) => !seen.has(q.q));
-    const wanted = QUIZ_LENGTH - MATCH_QUESTIONS;
-    const picked = [...fresh, ...bank.filter((q) => seen.has(q.q))].slice(0, wanted);
-    if (fresh.length < wanted) seen.clear();
-    picked.forEach((q) => seen.add(q.q));
-
-    const used = new Set(picked.map((q) => q.ref));
-    const short = shuffle(chapter.verses.filter((v) => v.en.length <= 190 && v.s.length === 1), random);
-    const targets = [...short.filter((v) => !used.has(v.v)), ...short.filter((v) => used.has(v.v))].slice(0, MATCH_QUESTIONS);
-    const match = targets.map((v) => ({
-      kind: 'match',
-      q: 'What does this shloka say?',
-      ref: v.v,
-      a: v.en,
-      w: shuffle(short.filter((o) => o !== v), random).slice(0, 3).map((o) => o.en),
-    }));
-    return shuffle([...picked, ...match], random).map((q) => withOptions(q, random));
-  }
-
   const vedabaseUrl = (n, v) => `https://vedabase.io/en/library/bg/${n}/${v}/`;
   const verseName = (v) => (v.includes('-') ? `Shlokas ${v.replace('-', '–')}` : `Shloka ${v}`);
 
   GITA.core = {
     QUIZ_LENGTH, PASS_MARK, toRoman, chunk, shlokaChunks, narration, emptyProgress, cleanProgress, readCount, isRead,
-    isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, currentLevel, furthestIndex, shuffle, buildQuiz,
+    isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, currentLevel, furthestIndex, shuffle, starCount,
+    isCheckpoint, lotusCount, readingSeconds, CHECKPOINT,
     vedabaseUrl, verseName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GITA;

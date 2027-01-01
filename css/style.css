@@ -2,6 +2,7 @@
   --flame: #ffb52e; --ember: #ff7a1a; --vermilion: #c8321f; --peacock: #0f7f86;
   --ui: "Anek Devanagari", "Noto Sans Devanagari", system-ui, sans-serif;
   --verse: "Tiro Devanagari Sanskrit", "Noto Serif Devanagari", serif;
+  /* Only for the game's own title. Names and headings use the plain, easy-to-read face. */
   --display: "Jaini", "Tiro Devanagari Sanskrit", serif;
 }
 body.night { --text: #fbeed2; --soft: #cdc4dd; --page: #151a4c; --page-edge: #0e1238; --ink: #ffd98a; --ink-text: #f4ead2; --ink-soft: #b9b6d8; --red: #ff8a6b; --rule: #d9492f; --link: #8fe0e2; --panel: #1a1f55; --line: #5a5f9e; }
@@ -49,20 +50,20 @@ body.day :focus-visible { outline-color: var(--peacock); }
 .title h1 .title-en { font-size: clamp(1.8rem, 5.5vh, 2.8rem); color: #fbeed2; line-height: 1.2; }
 .title p { margin-top: .8rem; max-width: 32rem; font-size: 1.125rem; }
 .title .text-button, .map-tools .text-button { color: #fbeed2; }
-.stops li { position: absolute; top: 77.5%; width: min(290px, 31vh + 40px); transform: translateX(-50%); }
+.stops li { position: absolute; top: 76.5%; width: min(290px, 31vh + 40px); transform: translateX(-50%); }
 .stop { display: block; text-align: center; color: #fbeed2; text-decoration: none; padding: .25rem .4rem; border-radius: 4px; line-height: 1.3; }
 .stop::before { content: ""; position: absolute; left: 20%; right: 20%; bottom: 100%; height: 50vh; }
 .stop span { display: block; }
-.stop-n { font-weight: 700; font-size: 1.2rem; }
+.stop-n { font-weight: 700; font-size: 1.125rem; } .stop-n .icon { width: 1em; height: 1em; margin-right: .3em; vertical-align: -.1em; } .stop-n .stop-state { display: inline; font-weight: 500; }
 .stop[aria-current] .stop-n { color: var(--flame); }
-.stop-hi { font-size: 1rem; text-wrap: balance; }
+.stop-hi { font-size: 1.125rem; font-weight: 600; text-wrap: balance; } .stop-en { font-size: 1.0625rem; text-wrap: balance; }
 .stop-state { font-size: .9375rem; color: #d9cfe0; }
 .stop:hover .stop-n { text-decoration: underline; }
 .stop.locked { cursor: not-allowed; }
-.stop.locked .stop-n, .stop.locked .stop-hi { opacity: .72; }
+.stop.locked { color: #d9cfe0; }
 .map-tools { position: fixed; top: max(.8rem, env(safe-area-inset-top)); right: 1rem; display: flex; align-items: center; gap: .6rem; }
 .map-tools .text-button { background: #0d1038b8; border-radius: 4px; padding-inline: .9rem; }
-.map-nav { position: fixed; bottom: max(.7rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; background: #0d1038d9; border-radius: 4px; color: #fbeed2; }
+.map-nav { position: fixed; top: max(.8rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; background: #0d1038d9; border-radius: 4px; color: #fbeed2; }
 .map-nav button { min-width: 48px; min-height: 44px; display: grid; place-items: center; font-weight: 600; padding: 0 .6rem; }
 .map-nav button:hover { color: var(--flame); }
 .flag { transform-box: fill-box; transform-origin: 0 50%; animation: flag 3.4s ease-in-out infinite; }
@@ -75,16 +76,35 @@ body.day :focus-visible { outline-color: var(--peacock); }
 .bar-title { font-weight: 600; text-align: center; } .bar-title a { text-decoration: none; }
 body.day .bar { background: #2c1526c9; }
 
+/* Chapter list */
+.chapters { max-width: 62rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+.chapters h1 { font-size: clamp(1.9rem, 4.4vw, 2.9rem); font-weight: 700; line-height: 1.25; } .chapters h1 span { display: block; font-size: .7em; color: var(--flame); }
+.chapters ol { margin-top: 1.6rem; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 15rem; gap: 1rem; align-items: center; padding: .85rem .6rem; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; line-height: 1.35; }
+.row:hover { background: #ffffff12; } .row[aria-current] { background: #ffb52e24; box-shadow: inset 5px 0 0 var(--flame); }
+.row-n { font-size: 1.75rem; font-weight: 700; text-align: center; color: var(--flame); }
+.row-name span { display: block; } .row-hi { font-size: 1.375rem; font-weight: 700; } .row-en { font-size: 1.1875rem; font-weight: 500; }
+.row-state { display: flex; gap: .5em; align-items: flex-start; font-size: 1rem; } .row.passed .row-state { color: #8fe0b4; }
+.row.locked { cursor: not-allowed; } .row.locked .row-n, .row.locked .row-state { color: var(--soft); }
+
+/* Srila Prabhupada's translation, shown from Vedabase */
+.source .secondary { padding-inline: 1rem; font-size: 1rem; color: var(--ink-text); border-color: var(--line); }
+#source { position: fixed; z-index: 3; right: 0; top: 0; bottom: 0; width: 27rem; display: grid; grid-template-rows: auto 1fr auto; background: #fff; color: #222; }
+#source iframe { width: 100%; height: 100%; border: 0; }
+.source-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-left: 1rem; background: #0f5f65; color: #fff; font-weight: 600; } .source-head button { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+.source-foot { padding: .6rem 1rem; font-size: .9375rem; background: #eef3f3; } .source-foot a { color: #0a5d63; }
+.bar-name { margin-left: .7em; font-weight: 400; }
+
 /* Level start and result */
 .chapter { display: grid; grid-template-columns: minmax(140px, 260px) minmax(0, 40rem); gap: clamp(1.5rem, 6vw, 5rem); justify-content: center; align-items: center; min-height: calc(100vh - 64px); padding: 1rem 1.25rem 3rem; }
 .chapter-tower svg { display: block; width: 100%; max-height: 78vh; overflow: visible; }
 .chapter h1 > span { display: block; }
-.chapter h1 [lang=hi] { font-family: var(--display); font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.12; }
-.chapter h1 .h-en { font-size: 1.35rem; font-weight: 600; margin-top: .5rem; line-height: 1.35; }
+.chapter h1 [lang=hi] { font-size: clamp(1.9rem, 4.4vw, 2.9rem); font-weight: 700; line-height: 1.3; }
+.chapter h1 .h-en { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 600; margin-top: .3rem; line-height: 1.25; }
 body.night .chapter h1 [lang=hi] { color: var(--flame); }
 .lead { font-size: 1.1875rem; margin-top: 1rem; max-width: 36rem; }
 .fact { margin-top: 1rem; color: var(--soft); }
-.result h1, .sheet h1, .intro-quiz h1 { font-family: var(--display); font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.1; }
+.result h1, .sheet h1, .intro-quiz h1 { font-size: clamp(1.9rem, 4.4vw, 2.9rem); font-weight: 700; line-height: 1.2; }
 .score { font-size: 1.1875rem; margin-top: .6rem; }
 blockquote { margin: 1.6rem 0 0; padding-left: 1.2rem; border-left: 6px double var(--rule); font-size: 1.5rem; line-height: 1.4; text-wrap: balance; }
 blockquote p + p { margin-top: .5rem; font-size: 1.3125rem; }
@@ -167,14 +187,14 @@ main[data-screen=read] { min-height: 100vh; min-height: 100dvh; display: grid; g
 .cert-art svg { width: min(300px, 70%); }
 .certificate h1 { font-family: var(--display); font-size: clamp(2.8rem, 8vw, 4.6rem); color: #a82413; line-height: 1.15; }
 .certificate p { margin-top: .6rem; font-size: 1.125rem; text-wrap: balance; }
-.cert-name { font-family: var(--display); font-size: clamp(2.2rem, 6vw, 3.4rem) !important; line-height: 1.25; overflow-wrap: anywhere; }
+.cert-name { font-weight: 700; font-size: clamp(2.2rem, 6vw, 3.4rem) !important; line-height: 1.25; overflow-wrap: anywhere; }
 .cert-form { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: center; padding: 0 1rem 3rem; }
 input:not([type=checkbox], [type=range]), select { min-height: 44px; padding: .4rem .8rem; border: 2px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink-text); max-width: 100%; }
 
 /* Dialogs and messages */
 dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.6rem clamp(1.2rem, 5vw, 2.2rem); border: 0; border-radius: 6px; background: var(--panel); color: var(--ink-text); box-shadow: 0 30px 80px #000a; }
 dialog::backdrop { background: #05061ab8; }
-dialog h2 { font-family: var(--display); font-size: 2.4rem; line-height: 1.1; margin-bottom: .8rem; }
+dialog h2 { font-weight: 700; font-size: 1.75rem; line-height: 1.1; margin-bottom: .8rem; }
 dialog p { margin-top: .8rem; }
 .field { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 1rem; min-height: 48px; } .field select { width: 100%; }
 .field input, .check input { accent-color: var(--peacock); }
@@ -184,7 +204,12 @@ dialog p { margin-top: .8rem; }
 .danger { min-height: 44px; padding: 0 .4rem; color: var(--red); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 #toast { position: fixed; z-index: 5; left: 50%; top: 4.2rem; transform: translateX(-50%); width: max-content; max-width: min(34rem, calc(100vw - 2rem)); padding: .8rem 1.2rem; background: #fff3d6; color: #2b1207; border-radius: 4px; box-shadow: 0 10px 30px #0009; }
 
+@media (min-width: 1100px) { .with-source main { padding-right: 27rem; } .with-source .folio { padding-inline: 2.6rem; } .with-source .step { grid-template-columns: 5.2rem minmax(0, 1fr); } .with-source .step-sa { text-align: left; } .with-source .meaning { margin-inline: 0; } }
+@media (max-width: 1099px) { #source { left: 0; width: auto; top: 30dvh; box-shadow: 0 -10px 40px #000a; } }
 @media (max-width: 760px) {
+  .row { grid-template-columns: 2.4rem minmax(0, 1fr); gap: .2rem .8rem; } .row-state { grid-column: 2; }
+  .bar-name { display: none; } .map-nav { top: auto; bottom: max(.6rem, env(safe-area-inset-bottom)); } .title { top: 9%; }
+  .title h1 span { font-size: clamp(3.4rem, 17vw, 5rem); }
   .chapter, .quiz { grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-height: 0; }
   .chapter-tower svg { max-height: 30vh; } .target { max-height: 24vh; } .range { padding-top: .5rem; }
   .step { grid-template-columns: minmax(0, 1fr); gap: .2rem; padding: .6rem 0; }

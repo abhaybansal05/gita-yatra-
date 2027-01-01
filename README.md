@@ -37,7 +37,7 @@ In the GitHub repository, open Settings, then Pages, choose "Deploy from a branc
 
 ## Sources and credits
 
-- Shloka numbers, grouping and interpretation follow *Bhagavad-gita As It Is* by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada, read on [Vedabase](https://vedabase.io/en/library/bg/). Every shloka in the game links to its page there.
+- Shloka numbers, grouping and interpretation follow *Bhagavad-gita As It Is* by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada, read on [Vedabase](https://vedabase.io/en/library/bg/). The game can show Vedabase's own page beside each shloka, so the exact translation is always read from the source.
 - The English meanings and Hindi explanations are summaries written for this game. They are **not** Prabhupada's translation, which is copyright of the Bhaktivedanta Book Trust.
 - The Sanskrit text is in the public domain. It started from the [gita/gita](https://github.com/gita/gita) dataset (Unlicense) and was corrected to match the As It Is readings.
 - Fonts: Jaini, Tiro Devanagari Sanskrit and Anek Devanagari, under the SIL Open Font License (see `assets/fonts`).

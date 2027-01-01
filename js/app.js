@@ -6,7 +6,7 @@
   const app = $('#app');
   const SAVE_KEY = 'gita-yatra-progress', SETTINGS_KEY = 'gita-yatra-settings';
   const preview = new URLSearchParams(location.search).get('unlock') === 'all';
-  const DEFAULTS = { voiceOn: true, speed: 1, volume: 1, auto: true, roman: true, sounds: true, voices: {} };
+  const DEFAULTS = { voiceOn: true, speed: 1, volume: 1, auto: true, roman: true, sounds: true, source: false, voices: {} };
 
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } };
@@ -41,6 +41,7 @@
 
   const ICON = {
     play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>', prev: '<path d="M15.500 5L8 12l7.500 7"/>', next: '<path d="M8.500 5L16 12l-7.500 7"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="1.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', tick: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
     gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" class="icon icon-${n}" aria-hidden="true" focusable="false">${ICON[n]}</svg>`;
@@ -51,7 +52,7 @@
     document.body.className = n > 10 ? 'day' : 'night';
   }
   function bar(n) {
-    return `<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title"><a href="#/level/${n}">Level ${n}</a>${badge}</p>
+    return `<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title"><a href="#/level/${n}">Level ${n}<span class="bar-name">${chapters[n - 1].title}</span></a>${badge}</p>
       <button class="text-button" data-act="settings">${icon('gear')}Settings</button></header>`;
   }
   function show(html, name) {
@@ -70,17 +71,17 @@
     }));
     const stops = chapters.map((c) => {
       const read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n);
-      const state = passed ? `Passed, ${progress.best[c.n]} of 10` : open(c.n) ? (read ? `${read} of ${c.texts} lamps lit` : `${c.texts} lamps to light`) : `Pass level ${c.n - 1} to open`;
+      const state = passed ? `passed, ${progress.best[c.n]} of 10` : open(c.n) ? `${read} of ${c.texts} lamps lit` : 'locked';
       return `<li style="left:${(scene.towerX(c.n) / scene.W * 100).toFixed(3)}%"><a class="stop${open(c.n) ? '' : ' locked'}" ${open(c.n) ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'} data-level="${c.n}"${c.n === now ? ' aria-current="step"' : ''}>
-        <span class="stop-n">Level ${c.n}</span><span class="stop-hi" lang="hi">${c.hindi}</span><span class="stop-state">${state}</span></a></li>`;
+        <span class="stop-n">${open(c.n) ? '' : icon('lock')}Level ${c.n}<span class="stop-state">, ${state}</span></span><span class="stop-hi" lang="hi">${c.hindi}</span><span class="stop-en">${c.title}</span></a></li>`;
     }).join('');
     const label = done ? 'See your certificate' : started ? `Continue level ${now}` : 'Start level 1';
     show(`<div class="map" tabindex="0" aria-label="The road through 18 levels. Scroll sideways."><div class="world" style="aspect-ratio:${scene.W}/${scene.H}">${scene.panorama(levels)}
       <section class="title"><h1><span lang="hi">गीता यात्रा</span><span class="title-en">Gita Yatra</span></h1>
         <p>Eighteen chapters, eighteen levels. Hear each shloka, its meaning in English and a short explanation in Hindi. Every shloka lights a lamp. Pass the quiz and the road moves on, from the night of doubt to full day.</p>
-        <div class="actions"><a class="primary" href="${done ? '#/certificate' : `#/level/${now}`}">${label}</a><button class="text-button" data-act="about">About this game</button></div></section>
+        <div class="actions"><a class="primary" href="${done ? '#/certificate' : `#/level/${now}`}">${label}</a><a class="secondary" href="#/chapters">See all 18 chapters</a><button class="text-button" data-act="about">About this game</button></div></section>
       <ol class="stops">${stops}</ol></div></div>
-      <div class="map-tools">${badge}<button class="text-button" data-act="settings">${icon('gear')}Settings</button></div>
+      <div class="map-tools">${badge}<a class="text-button" href="#/chapters">${icon('list')}Chapters</a><button class="text-button" data-act="settings">${icon('gear')}Settings</button></div>
       <nav class="map-nav" aria-label="Move along the road"><button data-act="map-left" aria-label="Move left">${icon('prev')}</button><button data-act="map-here">Level ${now}</button><button data-act="map-right" aria-label="Move right">${icon('next')}</button></nav>`, 'map');
     const map = $('.map');
     if (started) map.scrollLeft = mapTarget(map, lastLevel || now);
@@ -90,6 +91,20 @@
     }, { passive: false });
   }
   let lastLevel = 0;
+
+  /* ---------- Chapter list ---------- */
+  function chaptersScreen() {
+    sky(1);
+    const now = core.currentLevel(progress);
+    const rows = chapters.map((c) => {
+      const read = core.readCount(progress, c.n), passed = core.isPassed(progress, c.n), can = open(c.n);
+      const state = passed ? `${icon('tick')}Passed, ${progress.best[c.n]} of 10` : !can ? `${icon('lock')}Locked. Complete level ${c.n - 1} and pass its quiz.` : read >= c.texts ? 'All shlokas complete. Take the quiz.' : read ? `${read} of ${c.texts} lamps lit` : 'Open. Start here.';
+      return `<li><a class="row${can ? '' : ' locked'}${passed ? ' passed' : ''}" data-level="${c.n}" ${can ? `href="#/level/${c.n}"` : 'role="link" aria-disabled="true" tabindex="0"'}${c.n === now ? ' aria-current="step"' : ''}>
+        <span class="row-n">${c.n}</span><span class="row-name"><span class="row-hi" lang="hi">${c.hindi}</span><span class="row-en">${c.title}</span></span><span class="row-state">${state}</span></a></li>`;
+    }).join('');
+    show(`<header class="bar"><a href="#/map" class="text-button">${icon('prev')}Map</a><p class="bar-title">${badge}</p><button class="text-button" data-act="settings">${icon('gear')}Settings</button></header>
+      <div class="chapters"><h1>The 18 chapters <span lang="hi">अठारह अध्याय</span></h1><p class="lead">Complete every shloka of a chapter and pass its quiz to open the next one.</p><ol>${rows}</ol></div>`, 'chapters');
+  }
   const mapTarget = (map, n) => $('.world', map).offsetWidth * scene.towerX(n) / scene.W - map.clientWidth / 2;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slide = (map, left) => map.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' });
@@ -137,7 +152,7 @@
   function failed(n) {
     show(`${bar(n)}<div class="sheet"><h1>This level did not load</h1><p>Check your connection, then try again. Your progress is safe.</p><div class="actions"><button class="primary" data-act="retry">Try again</button></div></div>`, 'error');
   }
-  const STEPS = [['sa', 'Shloka', 'Hear the shloka'], ['en', 'English', 'Hear the English meaning'], ['hi', 'हिंदी', 'Hear the Hindi explanation']];
+  const STEPS = [['sa', 'Shloka', 'Hear the shloka'], ['en', 'Summary', 'Hear the English summary'], ['hi', 'हिंदी', 'Hear the Hindi explanation']];
   function verse(i, play) {
     speech.stop();
     const r = reader, v = r.verses[i];
@@ -146,13 +161,29 @@
     const roman = v.s.map((p) => p.l.map(core.toRoman).join('<br>')).join('<br>');
     const body = { sa: `<div lang="sa">${sa}</div>${settings.roman ? `<p class="roman" lang="sa-Latn">${roman}</p>` : ''}`, en: `<p class="meaning">${v.en}</p>`, hi: `<p class="meaning" lang="hi">${v.hi}</p>` };
     $('#folio').innerHTML = `<h1 class="ref">${core.verseName(v.v)}</h1>${STEPS.map(([k, name, say]) => `<section class="step step-${k}" data-step="${k}"><button class="speak" data-say="${k}" aria-label="${say}">${scene.flameIcon}<span${k === 'hi' ? ' lang="hi"' : ''}>${name}</span></button><div class="step-body">${body[k]}</div></section>`).join('')}
-      <p class="source"><a href="${core.vedabaseUrl(r.n, v.v)}" target="_blank" rel="noopener">Read the full translation and purport on Vedabase</a></p>`;
+      <p class="source"><button class="secondary" data-act="source" aria-expanded="${settings.source}">${settings.source ? 'Hide Srila Prabhupada’s translation' : 'Show Srila Prabhupada’s translation'}</button></p>`;
+    drawSource();
     try { history.replaceState(null, '', `#/level/${r.n}/${v.v}`); } catch (e) { /* some embedded pages forbid this */ }
     shownHash = location.hash;
     window.scrollTo(0, 0);
     announce(`${core.verseName(v.v)} of ${r.verses.length}`);
     drawControls(); drawLamps(true);
     if (play) start(0, 0);
+  }
+  // The exact translation is copyrighted, so the game shows Vedabase's own page instead of holding a copy.
+  // A new frame each time keeps these pages out of the browser's Back history.
+  function drawSource() {
+    const box = $('#source'), on = !!(settings.source && reader && app.dataset.screen === 'read');
+    document.body.classList.toggle('with-source', on); box.hidden = !on;
+    if (!on) { box.textContent = ''; return; }
+    const v = reader.verses[reader.i].v, url = core.vedabaseUrl(reader.n, v);
+    box.innerHTML = `<div class="source-head"><p>Bhagavad-gita As It Is ${reader.n}.${v.replace('-', '–')}, on Vedabase</p><button data-act="source" aria-label="Hide the translation">${icon('close')}</button></div>
+      <iframe src="${url}" title="Bhagavad-gita As It Is ${reader.n}.${v} on Vedabase" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer"></iframe>
+      <p class="source-foot">Scroll down to Translation. Nothing showing? It needs the internet. <a href="${url}" target="_blank" rel="noopener">Open it on Vedabase</a></p>`;
+  }
+  function toggleSource() {
+    settings.source = !settings.source; store(SETTINGS_KEY, settings); drawSource();
+    const b = $('#folio [data-act=source]'); b.setAttribute('aria-expanded', settings.source); b.textContent = settings.source ? 'Hide Srila Prabhupada’s translation' : 'Show Srila Prabhupada’s translation';
   }
   function drawControls() {
     const r = reader, last = r.i === r.verses.length - 1;
@@ -326,7 +357,7 @@
     const d = $('#about');
     d.innerHTML = `<h2 id="about-title">About this game</h2>
       <p>Gita Yatra covers all 700 shlokas of the Bhagavad Gita. The shloka numbers, groupings and the way each verse is understood follow <cite>Bhagavad-gita As It Is</cite> by His Divine Grace A.C. Bhaktivedanta Swami Prabhupada.</p>
-      <p>The short English meanings and Hindi explanations were written for this game. They are summaries, not his translation. Every shloka links to his full translation and purport on <a href="https://vedabase.io/en/library/bg/" target="_blank" rel="noopener">Vedabase</a>. Please read them there.</p>
+      <p>The short English meanings and Hindi explanations were written for this game. They are summaries, not his translation. Press “Show Srila Prabhupada’s translation” under any shloka to read his exact words and purport on <a href="https://vedabase.io/en/library/bg/" target="_blank" rel="noopener">Vedabase</a>.</p>
       <p>Your progress is kept only in this browser. This is an independent study project and is not connected with the Bhaktivedanta Book Trust or Vedabase.</p>
       <div class="dialog-actions"><button class="primary" data-act="close">Close</button></div>`;
     d.showModal();
@@ -344,7 +375,7 @@
   let resetArmed = false;
   const ACTIONS = {
     settings: openSettings, about: openAbout, close: (b) => b.closest('dialog').close(), retry: () => route(), print: () => window.print(),
-    begin: () => { wantsToPlay = true; }, play: toggle, prev: () => move(-1), next: () => move(1),
+    begin: () => { wantsToPlay = true; }, source: toggleSource, play: toggle, prev: () => move(-1), next: () => move(1),
     'first-arrow': nextArrow, 'next-arrow': nextArrow, 'quiz-again': () => go(`#/quiz/${quiz.n}`),
     'map-left': () => { const m = $('.map'); slide(m, m.scrollLeft - m.clientWidth * .7); }, 'map-right': () => { const m = $('.map'); slide(m, m.scrollLeft + m.clientWidth * .7); },
     'map-here': () => { const m = $('.map'); slide(m, mapTarget(m, core.currentLevel(progress))); },
@@ -356,7 +387,7 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, a');
     if (!b) { if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } return; }
-    if (b.classList.contains('locked')) { toast(`Level ${b.dataset.level} opens when you pass the quiz of level ${b.dataset.level - 1}.`); return; }
+    if (b.classList.contains('locked')) { toast(`Level ${b.dataset.level} is locked. Complete every shloka of level ${b.dataset.level - 1} and pass its quiz to open it.`); return; }
     if (b.dataset.act) ACTIONS[b.dataset.act](b);
     else if (b.dataset.say) start(0, 0, b.dataset.say);
     else if (b.dataset.go) verse(+b.dataset.go, reader.playing);
@@ -369,7 +400,7 @@
       if (e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
     } else if (screen === 'quiz' && quiz && quiz.i >= 0 && quiz.picked === null && /^[1-4]$/.test(e.key)) pick(+e.key - 1);
-    else if (screen === 'map' && e.key === 'Enter' && e.target.classList.contains('locked')) e.target.click();
+    else if ((screen === 'map' || screen === 'chapters') && e.key === 'Enter' && e.target.classList.contains('locked')) e.target.click();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && matchMedia('(pointer: coarse)').matches) pause(); });
   window.addEventListener('pagehide', () => speech.stop());
@@ -381,6 +412,8 @@
     if (reader) reader.playing = false;
     const [, page, a, b] = location.hash.split('/'), n = Number(a);
     const valid = Number.isInteger(n) && n >= 1 && n <= 18;
+    $('#source').hidden = true; $('#source').textContent = ''; document.body.classList.remove('with-source');
+    if (page === 'chapters') return chaptersScreen();
     if (page === 'certificate') return certificateScreen();
     if (valid && (page === 'level' || page === 'quiz')) {
       if (!open(n)) { toast(`Level ${n} opens when you pass the quiz of level ${n - 1}.`); return go('#/map'); }

@@ -164,7 +164,20 @@
       <g class="eye"><circle r="12" cx="64" cy="-10" fill="#fff8e0"/><circle r="6" cx="64" cy="-10" fill="#1b1030"/></g></g>
       <g class="arrow"><path d="M-150 148L50 6" stroke="#8a4a1c" stroke-width="5"/><path d="M64-10L45 1L54 13Z" fill="#dfe7f2" stroke="#51608a"/><path d="M-150 148l-4-16l14-10l4 16zM-150 148l16 3l14-10l-16-3z" fill="#c8321f"/></g></svg>`;
   }
+  /* ---------- Short quiz picture: a lotus with ten petals. Without `open` it is a bud, with it that many petals bloom. ---------- */
+  // Angle, length and width of each petal. They bloom in this order and are painted from the back to the front.
+  const PETALS = [[0, 104, 54], [0, 168, 62], [-21, 164, 60], [21, 164, 60], [-42, 156, 58], [42, 156, 58], [-62, 148, 54], [62, 148, 54], [-82, 136, 48], [82, 136, 48]];
+  function lotus(open) {
+    const petal = ([a, l, w], k) => {
+      const on = open === undefined || k < open;
+      return `<g class="petal" style="--a:${a}deg;--k:${k}"><path d="M0 0C${-w * .95} ${-l * .3} ${-w * .6} ${-l * .78} 0 ${-l}C${w * .6} ${-l * .78} ${w * .95} ${-l * .3} 0 0Z" fill="${on ? 'url(#petal)' : '#fff4fa'}" stroke="${on ? '#d93a82' : '#e6b9d2'}" stroke-width="3" stroke-linejoin="round"/>${on ? `<path d="M0 ${-l * .16}V${-l * .7}" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>` : ''}</g>`;
+    };
+    const order = [8, 9, 6, 7, 4, 5, 2, 3, 1, 0];
+    return `<svg viewBox="-175 -160 350 320" class="target flower${open === undefined ? '' : ' bloom'}" aria-hidden="true" focusable="false"><defs><linearGradient id="petal" x2="0" y2="1"><stop stop-color="#f0569a"/><stop offset=".55" stop-color="#ff9fcb"/><stop offset="1" stop-color="#ffe3ef"/></linearGradient></defs>
+      <ellipse cy="112" rx="168" ry="34" fill="#45c8ff"/><path d="M-120 104h52M58 126h66M-34 134h40" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><path d="M-6 112Q-60 78-132 98Q-92 130-6 112ZM6 114Q60 82 136 104Q92 134 6 114Z" fill="#14a06a"/>
+      <g transform="translate(0 106)"><g class="head">${order.map((k) => petal(PETALS[k], k)).join('')}</g></g></svg>`;
+  }
   const flameIcon = '<svg viewBox="-14 -16 28 28" aria-hidden="true" focusable="false"><path class="wick" d="M0-14C7-5 8 0 5.500 5A7 7 0 0 1-5.500 5C-8 0-5-6 0-14Z"/><path class="core" d="M0-5C3-1 3 2 2 4.500A2.800 2.800 0 0 1-2 4.500C-3 2-2-2 0-5Z"/><path class="bowl" d="M-12 4H12C11 10 6 13 0 13C-6 13-11 10-12 4Z"/></svg>';
 
-  GITA.scene = { candyMap, mapLayout, chariot, fish, flameIcon, colours, towerHeight, tower };
+  GITA.scene = { candyMap, mapLayout, chariot, fish, lotus, flameIcon, colours, towerHeight, tower };
 })();

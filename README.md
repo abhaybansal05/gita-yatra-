@@ -5,26 +5,26 @@ A browser game with 18 levels, one for each chapter of the Bhagavad Gita.
 1. Each shloka appears with a short English meaning and a Hindi explanation.
 2. The game reads the shloka aloud, then the English meaning, then the Hindi explanation.
 3. Every shloka you hear lights a lamp on that level's tower. The next one opens when the reading ends, or after enough time to read it yourself.
-4. After every ten shlokas a surprise question gives you the chance to win a lotus. A wrong answer costs nothing.
+4. After every three shlokas come ten questions about exactly those three. You always go on, whatever the score, and eight right answers win a lotus. The questions can be turned off in Settings.
 5. When all the lamps are lit, the quiz opens: fifteen questions, eight correct answers to pass. All fifteen are always asked, and the score is shown only after the last one.
 6. If you do not pass, a pop-up asks you to read again carefully, in Srila Prabhupada's own recorded voice. Then the chapter starts again from its first shloka. A level you have already passed stays complete.
 7. Passing opens the next level on the map and earns stars: one for 8, two for 11, three for 14 or 15. Passing level 18 gives you a certificate.
 
 All 700 shlokas are included.
 
-## The quiz
+## The quizzes
 
-Questions climb through three stages: easy, medium and hard. Five right answers open the next stage, so a perfect quiz is five of each. After a wrong answer the next question stays at the same difficulty.
+Both quizzes can be played in English or Hindi, and you can switch in the middle of a question. The same kind of task never comes twice in a row. The game has 1,016 written questions, each in both languages. The others are made from the shlokas themselves, so they change on every try.
 
-There are 13 kinds of question, and the same kind of task never comes twice in a row.
+**Ten questions after every three shlokas.** Each of the three shlokas gets at least two questions. One was written for that shloka (657 in all). The others ask you to match the shloka with its meaning, fill a gap, put the words in order, complete the shloka, or remember which teaching you heard, which came first and which comes next. If you leave half way, the quiz is waiting when you come back.
+
+**The quiz of a chapter.** Questions climb through three stages: easy, medium and hard. Five right answers open the next stage, so a perfect quiz is five of each. After a wrong answer the next question stays at the same difficulty. Its 250 easy and 109 hard written questions are not used in the short quizzes.
 
 | Stage | Kinds |
 | --- | --- |
 | Easy | Choose the answer, right or wrong, who is speaking, two meanings for one shloka |
 | Medium | Shloka to meaning, meaning to shloka, missing word, put the words in order |
 | Hard | Four nearly identical answers, complete the shloka, four closely related meanings, lookalike words, what comes next |
-
-The quiz can be played in English or Hindi, and you can switch in the middle of a question. There are 250 easy and 109 hard questions written for the game, each in both languages. The others are made from the shlokas themselves, so they change on every try.
 
 ## Play
 
@@ -44,7 +44,7 @@ To look at every level without playing through, add `?unlock=all` to the address
 
 ## Put it online
 
-GitHub Pages serves the `gh-pages` branch. To publish the current version:
+GitHub Pages serves the `gh-pages` branch. Before publishing a change, raise the version number in `index.html` (`?v=4`) and in `sw.js` (`gita-yatra-4`), so that nobody gets a mix of old and new files. A test checks that the two match. Then:
 
 ```
 git push origin main
@@ -55,7 +55,7 @@ git push origin main:gh-pages
 
 - `data/`: chapter names and, for each level, the shlokas, meanings and questions
 - `js/core.js`: the rules (unlocking, stars, progress, roman letters)
-- `js/quiz.js`: the kinds of question and how the difficulty climbs
+- `js/quiz.js`: the kinds of question, the short quiz and the quiz of a chapter
 - `js/app.js`: screens and navigation; `js/scene.js`: artwork; `js/speech.js`: narration; `js/sound.js`: sound effects
 - `sw.js` and `manifest.webmanifest`: offline play and installing. A new file must be added to the list in `sw.js`; a test checks this.
 - `tests/`: run with `npm test` (Node 20 or later)

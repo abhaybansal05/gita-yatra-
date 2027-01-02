@@ -142,17 +142,60 @@ test('earlier questions do not show the shloka of a hard question that is still 
   }
 });
 
-test('surprise questions come every tenth shloka and ask about what was just heard', () => {
+test('a short quiz is due after every three shlokas and stays due until it is finished', () => {
+  const p = core.emptyProgress(), hear = (from, to) => content[1].verses.slice(from, to).forEach((v) => core.markRead(p, 1, v.v));
+  hear(0, 2); assert.equal(core.isShortDue(p, 1), false); assert.equal(core.isShortDue(p, 1, 1), true);
+  hear(2, 3); assert.equal(core.isShortDue(p, 1), true);
+  assert.deepEqual(core.lastHeard(p, 1), ['1', '2', '3']);
+  const reloaded = core.cleanProgress(JSON.parse(JSON.stringify(p)));
+  assert.equal(core.isShortDue(reloaded, 1), true);
+  assert.equal(core.saveShort(p, 1, 7), false); assert.equal(core.lotusCount(p), 0); assert.equal(core.isShortDue(p, 1), false);
+  hear(3, 6); assert.deepEqual(core.lastHeard(p, 1), ['4', '5', '6']);
+  assert.equal(core.saveShort(p, 1, 8), true); assert.equal(core.lotusCount(p), 1);
+  hear(6, 9); core.saveScore(p, 1, 3); core.readAgain(p, 1);
+  assert.equal(core.isShortDue(p, 1), false); hear(0, 3); assert.equal(core.isShortDue(p, 1), true);
+});
+
+test('progress from before the short quizzes does not bring old ones back', () => {
+  const read = { 1: ['1', '2', '3', '4', '5', '6', '7'], 2: ['1', '2'] }, p = core.cleanProgress({ v: 2, read });
+  assert.deepEqual(p.asked, { 1: 6, 2: 0 }); assert.equal(core.isShortDue(p, 1), false);
+  core.markRead(p, 1, '8'); core.markRead(p, 1, '9'); assert.equal(core.isShortDue(p, 1), true);
+  for (const asked of [-1, 8, 'x', 2.5, null, undefined]) assert.equal(core.cleanProgress({ v: 2, read, asked: { 1: asked } }).asked[1], 0);
+});
+
+test('a short quiz asks ten sound questions about exactly the three shlokas just heard', () => {
   for (const c of chapters) {
-    const p = core.emptyProgress();
-    c.verses.forEach((v, i) => {
-      core.markRead(p, c.n, v.v);
-      if (!core.isCheckpoint(p, c.n, c.verses.length)) return;
-      assert.equal((i + 1) % 10, 0);
-      const recent = c.verses.slice(i - 9, i + 1).map((o) => o.v), q = quiz.surprise(c, recent);
-      assert.ok(q && recent.includes(q.ref), `${c.n} after ${i + 1}`);
-    });
+    for (let g = 0; g + 3 <= c.verses.length; g += 3) {
+      const refs = c.verses.slice(g, g + 3).map((v) => v.v), z = quiz.short(c, refs), list = [], keys = new Set();
+      while (!z.over()) { list.push(z.next()); z.answer(list.length % 4 > 0); }
+      const name = `${c.n}: ${refs}`, written = list.filter((q) => q.kind === 'bank' || q.kind === 'tf');
+      assert.equal(list.length, 10); assert.equal(z.score(), 8);
+      assert.deepEqual(written.map((q) => q.ref).sort(), refs.slice().sort(), `${name}: the question written for each shloka is asked`);
+      for (const ref of refs) assert.ok(list.filter((q) => q.ref === ref).length >= 2, `${name}: two questions about ${ref}`);
+      list.forEach((q, i) => {
+        const at = `${name} ${q.kind} ${q.ref}`, v = c.verses.find((o) => o.v === q.ref), right = q.options && q.options.en[q.answer];
+        if (i) assert.notEqual(q.look, list[i - 1].look, at);
+        if (q.kind === 'unheard') assert.ok(!refs.includes(q.ref) && right === v.en, at); else assert.ok(refs.includes(q.ref), at);
+        if (['match', 'heard', 'first', 'after'].includes(q.kind)) assert.equal(right, v.en, at);
+        if (q.kind === 'first') assert.equal(q.ref, refs[/end|last/.test(q.prompt.en) ? 2 : 0], at);
+        if (q.kind === 'heard') assert.equal(c.verses.filter((o) => refs.includes(o.v) && q.options.en.includes(o.en)).length, 1, at);
+        if (q.kind === 'fits') assert.equal(right, q.text.en === v.en ? 'Yes' : 'No', at);
+        if (q.kind === 'tf') { const own = c.ask.find((o) => o.ref === q.ref); assert.equal(right, q.claim.en === own.en.a ? 'Right' : 'Wrong', at); }
+        for (const lang of ['en', 'hi']) {
+          assert.ok(q.prompt[lang], at);
+          if (q.kind !== 'build') assert.ok(new Set(q.options[lang]).size === q.options[lang].length && q.options[lang].every(Boolean), at);
+        }
+        keys.add([q.kind === 'tf' ? 'bank' : q.kind, q.ref, q.kind === 'bank' ? q.prompt.en : q.kind === 'tf' ? q.text.en : q.line || ''].join('|'));
+      });
+      assert.equal(keys.size, 10, `${name}: no question twice`);
+    }
   }
+});
+
+test('the order of the questions changes from one short quiz to the next', () => {
+  const c = content[1], orders = new Set();
+  for (let t = 0; t < 20; t++) { const z = quiz.short(c, ['1', '2', '3']); while (!z.over()) { z.next(); z.answer(true); } orders.add(z.history.map((h) => h.kind).join()); }
+  assert.ok(orders.size >= 18, `${orders.size} different orders in 20 quizzes`);
 });
 
 test('roman letters follow the scholarly spelling', () => {

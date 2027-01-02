@@ -148,7 +148,7 @@ main[data-screen=read] { min-height: 100vh; min-height: 100dvh; display: grid; g
 .round { width: 48px; height: 48px; border-radius: 50%; color: #fff; background: var(--candy); box-shadow: 0 4px 0 var(--candy-dark); display: grid; place-items: center; justify-self: end; }
 .round:disabled { opacity: .35; }
 .play { min-width: 9.5rem; }
-.controls .next { padding: 0 1.1rem; } .controls .next.ready { background: var(--candy); color: #fff; border-radius: 99px; box-shadow: 0 4px 0 var(--candy-dark); }
+.controls .next { padding: 0 1.1rem; white-space: nowrap; } .controls .next.ready { background: var(--candy); color: #fff; border-radius: 99px; box-shadow: 0 4px 0 var(--candy-dark); }
 .rail { display: flex; gap: 2px; overflow-x: auto; position: relative; background: #fff; padding: .2rem 1rem max(.8rem, env(safe-area-inset-bottom)); scrollbar-width: thin; scrollbar-color: #cfa6dc transparent; }
 .rail li:first-child { margin-left: auto; } .rail li:last-child { margin-right: auto; }
 .lamp { display: grid; justify-items: center; min-width: 44px; min-height: 52px; padding: 2px 4px; color: var(--text); font-size: .875rem; line-height: 1.2; border-radius: 4px; white-space: nowrap; }
@@ -192,9 +192,16 @@ main[data-screen=read] { min-height: 100vh; min-height: 100dvh; display: grid; g
 .words .word:disabled { opacity: .3; } .primary:disabled { opacity: .45; } .text-button:disabled { opacity: .45; text-decoration: none; }
 .reached { padding: .5rem 1rem; border-radius: 16px; background: #ffe9a8; font-weight: 700; }
 .result .climb { margin-inline: 0; }
-.bonus-q { font-size: 1.25rem; font-weight: 600; line-height: 1.35; } .won .lotus { width: 88px; height: 66px; animation: pop .6s cubic-bezier(.3, 1.7, .6, 1) both; }
-.won { text-align: center; } .tally .lotus { width: 28px; height: 22px; fill: none; }
-.next[aria-disabled=true] { opacity: .7; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; } .install { margin-top: 1rem; }
+/* Short quiz: a bud that blooms on the result page, one petal for each right answer */
+.petal { transform: rotate(calc(var(--a) * .2)); } .bloom .petal { transform: rotate(var(--a)); animation: bloom .8s calc(.2s + var(--k) * .11s) cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes bloom { from { transform: rotate(calc(var(--a) * .2)) scale(.85); } }
+.hit .head { animation: glad .55s ease-out; } @keyframes glad { 35% { transform: scale(1.14) rotate(4deg); } 70% { transform: scale(.97) rotate(-2deg); } }
+.miss .head { animation: sad .6s ease-out; } @keyframes sad { 25% { transform: rotate(-7deg); } 60% { transform: rotate(5deg); } } .still .head { animation: none !important; }
+.small .quiver { gap: 5px; } .small .quiver i { width: 13px; height: 20px; border-radius: 50% 50% 50% 50% / 75% 75% 25% 25%; background: linear-gradient(#f0569a, #ffb3d4); } .small .quiver .used { opacity: .25; transform: none; }
+.small.result { grid-template-columns: minmax(0, 26rem) minmax(0, 38rem); gap: clamp(1.5rem, 5vw, 4.5rem); }
+.three { font-weight: 700; margin-top: .6rem; } .aim { color: var(--soft); margin-top: .6rem; } .score .lotus { width: 40px; height: 30px; vertical-align: -.35em; }
+.tally .lotus { width: 28px; height: 22px; fill: none; }
+.next[aria-disabled=true] { opacity: .7; font-variant-numeric: tabular-nums; cursor: default; } .install { margin-top: 1rem; }
 .question { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 600; line-height: 1.3; }
 .ask .shloka { margin-top: .8rem; }
 .options { display: grid; gap: .6rem; margin-top: 1.2rem; }
@@ -238,13 +245,13 @@ dialog p { margin-top: .8rem; }
 @media (max-width: 760px) {
   .row { grid-template-columns: 52px minmax(0, 1fr); gap: .2rem .9rem; } .row-state { grid-column: 2; }
   .bar-name { display: none; } .logo { font-size: 1.375rem; } .chip span { display: none; } .chip { padding: 0; } .card { border-radius: 24px; margin-top: 1rem; }
-  .chapter, .quiz { grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-height: 0; }
-  .chapter-tower svg { max-height: 30vh; } .target { max-height: 24vh; } .range { padding-top: .5rem; }
+  .chapter, .quiz, .small.result { grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-height: 0; }
+  .chapter-tower svg { max-height: 30vh; } .target { max-height: 24vh; } .range { padding-top: .5rem; } .flower { max-height: 26vh; }
   /* On a phone the fish shrinks beside the score, so the question and its choices fit on the screen. */
   .quiz.card { padding: 1rem; } .quiz:not(.intro-quiz) .range { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: .8rem; align-items: center; padding: 0; text-align: left; }
   .quiz:not(.intro-quiz) .target { width: 84px; height: 84px; max-height: none; }
   .climb { gap: .3rem; margin-top: 0; } .climb li { padding: .15rem .2rem; border-radius: 12px; font-size: .9375rem; } .result .climb { margin-top: .8rem; } .pips { gap: 3px; } .pips i { width: 8px; height: 8px; }
-  .quiver { display: inline-flex; gap: 4px; margin: .5rem .5rem 0 0; vertical-align: middle; } .quiver i { width: 4px; height: 20px; } .quiz:not(.intro-quiz) .streak { margin-top: .5rem; vertical-align: middle; padding: 0 .7rem; font-size: .9375rem; }
+  .quiver { display: inline-flex; gap: 4px; margin: .5rem .5rem 0 0; vertical-align: middle; } .quiver i { width: 4px; height: 20px; } .three, .aim { margin-top: 0; line-height: 1.35; } .aim { font-size: .9375rem; } .small .quiver { gap: 3px; margin: .3rem .5rem .3rem 0; } .small .quiver i { width: 9px; height: 15px; } .quiz:not(.intro-quiz) .streak { margin-top: .5rem; vertical-align: middle; padding: 0 .7rem; font-size: .9375rem; }
   .verse-box .shloka { font-size: clamp(1rem, 4.5vw, 1.25rem); } .question { font-size: 1.375rem; } .ask-top { margin-bottom: .4rem; } .options { margin-top: .9rem; gap: .5rem; } .option { padding: .55rem .8rem; gap: .6rem; font-size: 1.0625rem; } .verse-box { padding: .5rem .7rem; } .verse-box .roman { font-size: .9375rem; line-height: 1.35; } .passage, .claim { font-size: 1.0625rem; }
   .step { grid-template-columns: minmax(0, 1fr); gap: .2rem; padding: .6rem .8rem; }
   .speak { grid-template-columns: auto auto; align-items: center; min-height: 44px; margin-left: -.3rem; } .step-sa .speak { justify-self: center; }
@@ -252,7 +259,7 @@ dialog p { margin-top: .8rem; }
   .meaning { font-size: 1.1875rem; }
   .folio { align-self: start; width: calc(100% - 1rem); padding-inline: .7rem; border-radius: 24px; }
   .folio .shloka { font-size: clamp(1.05rem, 4.9vw, 1.6rem); } .certificate { padding-inline: 1rem; }
-  .controls { gap: .5rem; padding-inline: .5rem; } .controls .next { padding: 0 .5rem; } .play { min-width: 7.5rem; }
+  .controls { gap: .5rem; padding-inline: .5rem; } .controls .next { padding: 0 .4rem; gap: .15em; } .play { min-width: 7.5rem; }
   .badge { margin: 0; display: block; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -1,9 +1,10 @@
-/* The quiz: fifteen arrows that climb from easy to hard, with a different kind of question each time.
-   Every question is built in English and Hindi together, so the player can switch at any moment. */
+/* Two quizzes. The quiz of a chapter: fifteen arrows that climb from easy to hard. The short quiz: ten questions
+   about the three shlokas just heard. Both change the kind of question every time, and every question is built
+   in English and Hindi together, so the player can switch at any moment. */
 (function (root) {
   'use strict';
   const GITA = root.GITA = root.GITA || {};
-  const { QUIZ_LENGTH, PASS_MARK, shuffle, toRoman } = GITA.core;
+  const { QUIZ_LENGTH, PASS_MARK, SHORT_LENGTH, shuffle, toRoman } = GITA.core;
   const STAGES = ['easy', 'medium', 'hard'];
   const TO_CLIMB = 5;          // right answers that open the next stage
   const SHORT = 200;           // longer meanings are hard to compare side by side
@@ -47,12 +48,15 @@
     return found.get(target);
   }
   // How close two meanings are: the words they share, with rare words counting for more, and a little extra for neighbours.
+  function closeness(chapter, v, o) {
+    const { words, weight, size } = book(chapter); let both = 0;
+    words.get(v).forEach((w) => { if (words.get(o).has(w)) both += weight(w); });
+    return both / (size.get(v) * size.get(o));
+  }
   function closeMeanings(chapter, v, list) {
-    const { words, weight, size, at } = book(chapter);
-    return list.filter((o) => o !== v).map((o) => {
-      let both = 0; words.get(v).forEach((w) => { if (words.get(o).has(w)) both += weight(w); });
-      return { v: o, near: both / (size.get(v) * size.get(o)) + (Math.abs(at.get(v) - at.get(o)) <= 3 ? 0.08 : 0) };
-    }).sort((a, b) => b.near - a.near).slice(0, 3);
+    const { at } = book(chapter);
+    return list.filter((o) => o !== v).map((o) => ({ v: o, near: closeness(chapter, v, o) + (Math.abs(at.get(v) - at.get(o)) <= 3 ? 0.08 : 0) }))
+      .sort((a, b) => b.near - a.near).slice(0, 3);
   }
   // Keeps the questions whose third-closest wrong choice is still close, because those are the hard ones.
   const hardest = (list, keep) => list.filter((o) => o.near.length >= 3).sort((a, b) => b.near[2].near - a.near[2].near).slice(0, keep);
@@ -68,7 +72,7 @@
   }
 
   const SPEAKERS = { भगवान: 0, अर्जुन: 1, सञ्जय: 2, धृतराष्ट्र: 3 };
-  const SPEAKER_NAMES = { en: ['Krishna', 'Arjuna', 'Sanjaya', 'Dhritarashtra'], hi: ['श्रीकृष्ण', 'अर्जुन', 'सञ्जय', 'धृतराष्ट्र'] };
+  const SPEAKER_NAMES = { en: ['Krishna', 'Arjuna', 'Sanjaya', 'Dhritarashtra'], hi: ['श्रीकृष्ण', 'अर्जुन', 'संजय', 'धृतराष्ट्र'] };
   // Who speaks each verse. Chapter 1 is left out because Sanjaya quotes other people all through it.
   function speakers(chapter) {
     if (chapter.n === 1) return [];
@@ -97,6 +101,11 @@
     twin: [['These meanings are close. Which one is this shloka?', 'ये अर्थ मिलते-जुलते हैं। इस श्लोक का कौन सा है?'], ['Look closely. Which meaning is exactly this shloka?', 'ध्यान से देखिए। ठीक इसी श्लोक का अर्थ कौन सा है?']],
     deepfill: [['Only one of these words belongs here. Which?', 'इनमें से एक ही शब्द यहाँ का है। कौन सा?'], ['These words look alike. Which one completes the shloka?', 'ये शब्द मिलते-जुलते हैं। श्लोक किससे पूरा होता है?']],
     after: [['What comes straight after this in the chapter?', 'अध्याय में इसके ठीक बाद क्या कहा गया है?'], ['Which teaching is in the very next shloka?', 'ठीक अगले श्लोक में कौन सी शिक्षा है?']],
+    fits: [['Is this the meaning of this shloka?', 'क्या यह इसी श्लोक का अर्थ है?'], ['Do this shloka and this meaning belong together?', 'क्या यह श्लोक और यह अर्थ एक साथ हैं?']],
+    heard: [['Which of these is in the three shlokas you just heard?', 'इनमें से कौन सी बात अभी सुने तीन श्लोकों में है?'], ['You have just heard one of these. Which one?', 'इनमें से एक बात आपने अभी सुनी है। कौन सी?']],
+    unheard: [['Which of these was not in the three shlokas you just heard?', 'इनमें से कौन सी बात अभी सुने तीन श्लोकों में नहीं थी?'], ['One of these does not belong to the three shlokas. Which one?', 'इनमें से एक बात इन तीन श्लोकों की नहीं है। कौन सी?']],
+    first: [['Which of these came first?', 'इनमें से सबसे पहले क्या कहा गया?'], ['With which of these did the three shlokas begin?', 'तीनों श्लोक इनमें से किस बात से शुरू हुए?']],
+    last: [['Which of these came last?', 'इनमें से सबसे बाद में क्या कहा गया?'], ['With which of these did the three shlokas end?', 'तीनों श्लोक इनमें से किस बात पर पूरे हुए?']],
   };
 
   /* ---------- Building blocks ---------- */
@@ -113,29 +122,34 @@
     return choose(x, { en: q.en.a, hi: q.hi.a }, at.map((i) => ({ en: q.en.w[i], hi: q.hi.w[i] })), { ref: q.ref, prompt: { en: q.en.q, hi: q.hi.q } });
   }
   const BOTH = { en: true, hi: true };   // the meaning is already on the screen, so the answer does not repeat it
+  // The Sanskrit to take words and lines from. Only the short quiz uses shlokas that are read in groups, one shloka at a time.
+  function sheets(x) {
+    return (x.mates.length ? x.c.verses : x.short).flatMap((v) => { const own = whole(v).flatMap(wordsOf); return v.s.map((p) => ({ v, lines: p.l.map(plain), own })); });
+  }
   function missingWord(x, kind, hard) {
     let spots = [];
-    for (const v of x.short) {
-      const lines = whole(v), all = lines.flatMap(wordsOf);
+    for (const { v, lines, own } of sheets(x)) {
       lines.forEach((line, li) => {
         if (line.endsWith('-') || (lines[li - 1] || '').endsWith('-')) return;
-        wordsOf(line).forEach((w, wi) => { if (w.length >= 5 && !/[-’ऽ]/.test(w) && all.filter((o) => o === w).length === 1) spots.push({ v, li, wi, w, own: all }); });
+        wordsOf(line).forEach((w, wi) => { if (w.length >= 5 && !/[-’ऽ]/.test(w) && own.filter((o) => o === w).length === 1) spots.push({ v, lines, li, wi, w, own }); });
       });
     }
-    const words = [...new Set(spots.map((s) => s.w))], strange = (s) => words.filter((w) => !s.own.includes(w));
+    const every = spots, words = [...new Set(every.map((s) => s.w))];
+    const strange = (s) => [...new Set(x.near(every, s.v).map((o) => o.w))].filter((w) => !s.own.includes(w));
+    spots = every.filter((s) => x.mine(s.v));
     if (hard) spots = hardest(shuffle(spots, x.random).slice(0, 60).map((s) => Object.assign({ near: lookalikes(x.c, s.w, words).filter((o) => !s.own.includes(o.text)).slice(0, 3) }, s)), 8);
     const spot = x.pick(kind, spots, (s) => `${s.v.v}/${s.w}`, (s) => s.v.v);
     if (!spot) return null;
     const wrong = hard ? spot.near.map((o) => o.text)
-      : shuffle(strange(spot).filter((w) => Math.abs(w.length - spot.w.length) <= 3 && likeness(w, spot.w) < 0.4), x.random).slice(0, 3);
+      : strange(spot).filter((w) => Math.abs(w.length - spot.w.length) <= 3 && likeness(w, spot.w) < 0.4).slice(0, 3);
     if (wrong.length < 3) return null;
-    const lines = whole(spot.v).map((line, li) => (li === spot.li ? wordsOf(line).map((w, wi) => (wi === spot.wi ? '____' : w)).join(' ') : line));
+    const lines = spot.lines.map((line, li) => (li === spot.li ? wordsOf(line).map((w, wi) => (wi === spot.wi ? '____' : w)).join(' ') : line));
     return choose(x, same(spot.w), wrong.map(same), { ref: spot.v.v, prompt: asked(x, kind), show: lines, sa: true, brief: [spot.w, ...wrong].every((w) => toRoman(w).length <= 13) });
   }
   function whichMeaning(x, kind, count) {
     const v = x.pick(kind, x.short, (o) => o.v, (o) => o.v);
     if (!v) return null;
-    return meaningChoice(x, kind, v, shuffle(x.short.filter((o) => o !== v), x.random).slice(0, count), count);
+    return meaningChoice(x, kind, v, x.near(x.short.map((o) => ({ v: o })), v).slice(0, count).map((o) => o.v), count);
   }
   function meaningChoice(x, kind, v, wrong, count) {
     return wrong.length < count ? null : choose(x, meaning(v), wrong.map(meaning), { ref: v.v, prompt: asked(x, kind), show: whole(v), long: true, told: BOTH });
@@ -154,8 +168,10 @@
     },
     who: {
       stage: 0, look: 'who', weight: 1, make(x) {
-        const all = speakers(x.c); if (!all.length) return null;
+        const every = speakers(x.c), all = every.filter((o) => x.mine(o.v)); if (!all.length) return null;
         const voices = shuffle([...new Set(all.map((s) => s.who))], x.random);
+        // When one person speaks nearly the whole chapter, the short quiz asks only where somebody else speaks too.
+        if (x.mates.length && voices.length === 1 && every.filter((o) => o.who === voices[0]).length * 2 > every.length) return null;
         const s = x.pick('who', all.filter((o) => o.who === voices[0] && o.v.en.length <= SHORT), (o) => o.v.v, (o) => o.v.v); if (!s) return null;
         const names = [0, 1, 2, 3].map((i) => ({ en: SPEAKER_NAMES.en[i], hi: SPEAKER_NAMES.hi[i] }));
         const hi = /(कहते|कहा|पूछते|बोले|उत्तर)/.test(s.v.hi) ? '' : s.v.hi;   // these words would give the speaker away
@@ -169,7 +185,7 @@
       stage: 1, look: 'begin', weight: 1, make(x) {
         const list = x.short.filter(halves), v = x.pick('begin', list, (o) => o.v, (o) => o.v); if (!v) return null;
         const first = halves(v)[0].join('\n');
-        const wrong = shuffle([...new Set(list.map((o) => halves(o)[0].join('\n')))].filter((t) => t !== first), x.random).slice(0, 3);
+        const wrong = [...new Set(x.near(list.map((o) => ({ v: o })), v).map((o) => halves(o.v)[0].join('\n')))].filter((t) => t !== first).slice(0, 3);
         return wrong.length < 3 ? null : choose(x, same(first), wrong.map(same), { ref: v.v, prompt: asked(x, 'begin'), text: meaning(v), sa: true, told: BOTH });
       },
     },
@@ -177,11 +193,11 @@
     build: {
       stage: 1, look: 'build', weight: 1, make(x) {
         const lines = [];
-        for (const v of x.short) { const all = whole(v); all.forEach((line, li) => { const w = wordsOf(line); if (w.length >= 3 && w.length <= 6 && !line.endsWith('-') && !(all[li - 1] || '').endsWith('-')) lines.push({ v, li, w }); }); }
-        const s = x.pick('build', lines, (o) => `${o.v.v}/${o.li}`, (o) => o.v.v); if (!s) return null;
+        for (const { v, lines: all } of sheets(x)) all.forEach((line, li) => { const w = wordsOf(line); if (w.length >= 3 && w.length <= 6 && !line.endsWith('-') && !(all[li - 1] || '').endsWith('-')) lines.push({ v, all, li, w }); });
+        const s = x.pick('build', lines, (o) => `${o.v.v}/${o.w.join(' ')}`, (o) => o.v.v); if (!s) return null;
         const line = s.w.join(' ');
         let words = shuffle(s.w, x.random); for (let i = 0; i < 20 && words.join(' ') === line; i++) words = shuffle(s.w, x.random);
-        return { ref: s.v.v, prompt: asked(x, 'build'), words, line, show: whole(s.v).map((t, li) => (li === s.li ? '…' : t)), text: meaning(s.v), sa: true, told: BOTH };
+        return { ref: s.v.v, prompt: asked(x, 'build'), words, line, show: s.all.map((t, li) => (li === s.li ? '…' : t)), text: meaning(s.v), sa: true, told: BOTH };
       },
     },
 
@@ -189,7 +205,11 @@
     partner: {
       stage: 2, look: 'partner', weight: 1, make(x) {
         const all = x.c.verses.filter(halves).map((v) => ({ v, first: halves(v)[0], last: halves(v)[1].join('\n') })), ends = [...new Set(all.map((o) => o.last))];
-        const o = x.pick('partner', hardest(all.map((i) => Object.assign({ near: lookalikes(x.c, i.last, ends).slice(0, 3) }, i)), Math.max(8, all.length / 2)), (i) => i.v.v, (i) => i.v.v); if (!o) return null;
+        const close = (i) => {   // in the short quiz one wrong ending is from the other shlokas just heard
+          const mate = x.near(all, i.v).find((m) => x.mine(m.v) && m.last !== i.last), alike = lookalikes(x.c, i.last, ends);
+          return x.mates.length && mate ? [{ text: mate.last, near: 1 }, ...alike.filter((t) => t.text !== mate.last)].slice(0, 3) : alike.slice(0, 3);
+        };
+        const o = x.pick('partner', hardest(all.filter((i) => x.mine(i.v)).map((i) => Object.assign({ near: close(i) }, i)), Math.max(8, all.length / 2)), (i) => i.v.v, (i) => i.v.v); if (!o) return null;
         return choose(x, same(o.last), o.near.map((i) => same(i.text)), { ref: o.v.v, prompt: asked(x, 'partner'), show: o.first, sa: true });
       },
     },
@@ -213,23 +233,31 @@
   /* `seen` remembers questions from earlier tries, so a second try brings new ones where it can.
      `x.saved` holds the shlokas of the hard questions still to come. Earlier questions leave them alone, so they cannot give an answer away. */
   function context(chapter, seen, random, only) {
-    const used = new Set(), refs = new Set();
-    const short = chapter.verses.filter((v) => v.en.length <= SHORT && v.s.length === 1 && (!only || only.has(v.v)));
-    const x = { c: chapter, short, random, again: false, saved: new Set() };
-    x.pick = (kind, list, keyOf, refOf) => {
+    const used = new Set(), uses = {}; let latest = [];
+    const short = chapter.verses.filter((v) => v.en.length <= SHORT && v.s.length === 1);
+    // `mates` are the shlokas of a short quiz. Its questions are about them, and its wrong choices come from them first.
+    const x = { c: chapter, short, mates: only ? chapter.verses.filter((v) => only.has(v.v)) : [], random, again: false, saved: new Set() };
+    x.mine = (v) => !only || only.has(v.v);
+    x.near = (list, v) => { const rest = shuffle(list.filter((o) => o.v !== v), random); return only ? [...rest.filter((o) => only.has(o.v.v)), ...rest.filter((o) => !only.has(o.v.v))] : rest; };
+    x.pick = (kind, all, keyOf, refOf) => {
+      const list = only ? all.filter((item) => [].concat(refOf(item)).every((ref) => only.has(ref))) : all;
       const rated = shuffle(list, random).map((item) => {
-        const key = `${kind}:${keyOf(item)}`, shows = [].concat(refOf(item)), old = used.has(key);
-        const spoils = kind !== 'close' && shows.some((ref) => x.saved.has(ref)), shown = shows.some((ref) => refs.has(ref));
-        return { item, key, shows, old, cost: (old ? 10 : 0) + (spoils ? 4 : 0) + (seen.has(key) ? 3 : 0) + (shown ? 2 : 0) };
+        const key = `${kind}:${keyOf(item)}`, shows = [].concat(refOf(item)), old = used.has(key), times = Math.max(...shows.map((ref) => uses[ref] || 0));
+        const spoils = kind !== 'close' && shows.some((ref) => x.saved.has(ref));
+        // The short quiz goes round its three shlokas evenly. The quiz of the chapter moves on to shlokas it has not shown.
+        const worn = only ? times * 2 + (shows.some((ref) => latest.includes(ref)) ? 1.5 : 0) : times ? 2 : 0;
+        return { item, key, shows, old, cost: (old ? 10 : 0) + (spoils ? 4 : 0) + (seen.has(key) ? 3 : 0) + worn };
       });
       if (!x.again && rated.every((r) => r.old)) return null;
       const best = rated.reduce((a, b) => (b.cost < a.cost ? b : a), { cost: 99 });
       x.chosen = best;
       return best.item || null;
     };
-    x.keepChoice = () => { used.add(x.chosen.key); x.chosen.shows.forEach((ref) => refs.add(ref)); seen.add(x.chosen.key); };
+    x.keepChoice = () => { used.add(x.chosen.key); latest = x.chosen.shows; latest.forEach((ref) => { uses[ref] = (uses[ref] || 0) + 1; }); seen.add(x.chosen.key); };
     return x;
   }
+
+  const streak = (history) => { let k = 0; for (let i = history.length - 1; i >= 0 && history[i].hit; i--) k++; return k; };
 
   function create(chapter, seen = new Set(), random = Math.random) {
     const x = context(chapter, seen, random), times = {};
@@ -237,7 +265,7 @@
     unseen.slice(0, 3).forEach((q) => x.saved.add(q.ref));
     let lastLook = '';
     const z = {
-      n: chapter.n, stage: 0, right: [0, 0, 0], history: [], current: null,
+      n: chapter.n, length: QUIZ_LENGTH, stage: 0, right: [0, 0, 0], history: [], current: null,
       score: () => z.right[0] + z.right[1] + z.right[2],
       passed: () => z.score() >= PASS_MARK,
       over: () => z.history.length >= QUIZ_LENGTH,
@@ -265,20 +293,85 @@
         if (climbed) z.stage++;
         return climbed;
       },
-      streak() { let k = 0; for (let i = z.history.length - 1; i >= 0 && z.history[i].hit; i--) k++; return k; },
+      streak: () => streak(z.history),
     };
     return z;
   }
 
-  // One easy question about shlokas the player has just heard.
-  function surprise(chapter, recent, random = Math.random) {
-    const only = new Set(recent), bank = chapter.quiz.filter((q) => only.has(q.ref));
-    const x = context(Object.assign({}, chapter, { quiz: bank }), new Set(), random, only);
-    x.again = true;
-    const q = (bank.length && KINDS.bank.make(x)) || KINDS.pair.make(x);
-    return q && Object.assign({ kind: 'surprise', stage: 0 }, q);
+  /* ---------- The short quiz ---------- */
+  const yes = { en: ['Yes', 'No'], hi: ['हाँ', 'नहीं'] };
+  // Meanings from the rest of the chapter that cannot be mistaken for one of the three.
+  const strangers = (x) => shuffle(x.short.filter((o) => !x.mine(o) && x.mates.every((v) => closeness(x.c, v, o) < 0.45)), x.random);
+  const allShort = (x) => x.mates.every((v) => v.en.length <= SHORT);
+  const ABOUT_THREE = {
+    fits: {
+      look: 'tf', make(x) {
+        const v = x.pick('fits', x.short, (o) => o.v, (o) => o.v); if (!v) return null;
+        const right = x.random() < 0.5, shown = right ? v : x.near(x.short.map((o) => ({ v: o })), v)[0].v;
+        return { brief: true, answer: right ? 0 : 1, options: yes, ref: v.v, prompt: asked(x, 'fits'), show: whole(v), text: meaning(shown), told: right ? BOTH : undefined };
+      },
+    },
+    heard: {
+      look: 'list', make(x) {
+        const v = x.pick('heard', x.mates.filter((o) => o.en.length <= SHORT), (o) => o.v, (o) => o.v), wrong = strangers(x).slice(0, 3);
+        return v && wrong.length === 3 ? choose(x, meaning(v), wrong.map(meaning), { ref: v.v, prompt: asked(x, 'heard'), long: true, told: BOTH }) : null;
+      },
+    },
+    unheard: {
+      look: 'list', make(x) {
+        const o = strangers(x)[0]; if (!o || !allShort(x)) return null;
+        x.chosen = { key: `unheard:${o.v}`, shows: [] };
+        return choose(x, meaning(o), x.mates.map(meaning), { ref: o.v, prompt: asked(x, 'unheard'), long: true, told: BOTH });
+      },
+    },
+    first: {
+      look: 'list', make(x) {
+        const at = x.mates.map((v) => x.c.verses.indexOf(v)); if (at.length < 3 || at[2] - at[0] !== 2 || !allShort(x)) return null;
+        const end = x.random() < 0.5 ? 0 : 2, v = x.mates[end];
+        x.chosen = { key: `first:${end}:${v.v}`, shows: [v.v] };
+        return choose(x, meaning(v), x.mates.filter((o) => o !== v).map(meaning), { ref: v.v, prompt: asked(x, end ? 'last' : 'first'), long: true, told: BOTH });
+      },
+    },
+  };
+  // Which kinds belong to the first four, the next three and the last three questions.
+  const COURSE = [['fits', 'heard', 'who'], ['match', 'begin', 'fill', 'build', 'first'], ['partner', 'deepfill', 'after', 'unheard']];
+
+  // `refs` are the shlokas just heard. One question was written for each of them, and they come at different places every time.
+  function short(chapter, refs, seen = new Set(), random = Math.random) {
+    const x = context(Object.assign({}, chapter, { quiz: chapter.ask }), seen, random, new Set(refs)), done = new Set();
+    const written = [...shuffle([[0, 2], [0, 3], [1, 3]], random)[0], 4 + Math.floor(random() * 6)];
+    let lastLook = '', owed = 0;
+    const z = {
+      n: chapter.n, refs, length: SHORT_LENGTH, history: [], current: null,
+      score: () => z.history.filter((h) => h.hit).length,
+      over: () => z.history.length >= SHORT_LENGTH,
+      next() {
+        const k = z.history.length, part = k < 4 ? 0 : k < 7 ? 1 : 2, mix = (list) => shuffle(list, random);
+        const own = mix(['bank', 'bank', 'tf']), others = mix(COURSE[part]), rest = [0, 1, 2].filter((i) => i !== part).flatMap((i) => mix(COURSE[i]));
+        if (written.includes(k)) owed++;   // stays owed when the question before it looked the same
+        const order = [...new Set(owed ? [...own, ...others, ...rest] : [...others, ...rest, ...own])];
+        // Towards the end, a shloka with fewer than two questions comes first.
+        const behind = k < 6 ? [] : refs.filter((ref) => z.history.filter((h) => h.ref === ref).length < 2);
+        for (const [look, again, all] of [[true, false, false], [true, false, true], [false, false, true], [false, true, true]]) {
+          if (!all && !behind.length) continue;
+          x.again = again;
+          for (const kind of order) {
+            const maker = ABOUT_THREE[kind] || KINDS[kind];
+            if ((look && maker.look === lastLook) || (done.has(kind) && kind !== 'bank' && !again)) continue;
+            const q = maker.make(x); if (!q || (!all && !behind.includes(q.ref))) continue;
+            x.keepChoice(); done.add(kind); lastLook = maker.look;
+            if (own.includes(kind)) owed = Math.max(0, owed - 1);
+            return z.current = Object.assign({ kind, look: lastLook, stage: part }, q);
+          }
+        }
+        throw new Error('No question could be made');
+      },
+      answer(hit) { z.history.push({ hit, ref: z.current.ref, kind: z.current.kind }); return false; },
+      streak: () => streak(z.history),
+    };
+    return z;
   }
 
-  GITA.quiz = { STAGES, TO_CLIMB, KINDS, create, surprise, likeness, halves };
+  GITA.quiz = { STAGES, TO_CLIMB, KINDS, create, short, likeness, halves, closeness };
   if (typeof module !== 'undefined' && module.exports) module.exports = GITA;
 })(typeof window !== 'undefined' ? window : globalThis);

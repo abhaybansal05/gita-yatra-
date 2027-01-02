@@ -42,9 +42,11 @@ test('every shloka is present, in order, with all three readings', () => {
 
 test('every written question has one answer and three other options in both languages, and a real shloka', () => {
   for (const c of chapters) {
-    const { quiz, hard, verses } = content[c.n];
+    const { quiz, hard, ask, verses } = content[c.n];
     assert.ok(quiz.length >= 12 && hard.length >= 6, `level ${c.n}`);
-    for (const q of [...quiz, ...hard]) {
+    assert.deepEqual(ask.map((q) => q.ref), verses.map((v) => v.v), `level ${c.n} has one short-quiz question for each shloka`);
+    assert.equal(new Set([...quiz, ...hard, ...ask].flatMap((q) => [q.en.q, q.hi.q])).size, (quiz.length + hard.length + ask.length) * 2, `level ${c.n} asks nothing twice`);
+    for (const q of [...quiz, ...hard, ...ask]) {
       for (const lang of ['en', 'hi']) assert.equal(new Set([q[lang].a, ...q[lang].w]).size, 4, q[lang].q);
       assert.match(q.hi.q, /[\u0900-\u097f]/);
       assert.ok(!/[\u0900-\u097f]/.test(JSON.stringify(q.en)), q.en.q);
@@ -56,7 +58,14 @@ test('every written question has one answer and three other options in both lang
 test('every file the page loads exists', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  for (const [, file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
+  for (const [, file] of html.matchAll(/(?:src|href)="([^"#?]+)/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
+});
+
+test('index.html and the offline copy carry the same version number', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('index.html');
+  const files = [...html.matchAll(/(?:src|href)="((?:js|css|data)\/[^"]+)"/g)].map((m) => m[1]), version = read('sw.js').match(/gita-yatra-(\d+)'/)[1];
+  assert.ok(files.length >= 9);
+  for (const f of files) assert.ok(f.endsWith(`?v=${version}`), f);
 });
 
 test('the offline copy holds every file of the game', () => {

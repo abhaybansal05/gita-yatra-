@@ -7,7 +7,9 @@
 
   const QUIZ_LENGTH = 15;
   const PASS_MARK = 8;
-  const CHECKPOINT = 10;       // shlokas between two surprise questions
+  const GROUP = 3;             // shlokas between two short quizzes
+  const SHORT_LENGTH = 10;     // questions in a short quiz
+  const LOTUS_MARK = 8;        // right answers in a short quiz that win a lotus
   // The first quizzes had ten questions and a pass mark of seven. Old results keep their pass and their stars.
   const OLD_SCORES = { 7: 8, 8: 11, 9: 12, 10: 15 };
 
@@ -76,14 +78,19 @@
   }
 
   /* ---------- Progress ---------- */
-  const emptyProgress = () => ({ v: 2, read: {}, best: {}, lotus: {}, name: '' });
+  const emptyProgress = () => ({ v: 2, read: {}, asked: {}, best: {}, lotus: {}, name: '' });
 
   function cleanProgress(raw) {
     const p = emptyProgress();
     if (!raw || typeof raw !== 'object') return p;
     for (let n = 1; n <= 18; n++) {
       const read = raw.read && raw.read[n];
-      if (Array.isArray(read)) p.read[n] = [...new Set(read.filter((v) => typeof v === 'string'))];
+      if (Array.isArray(read)) {
+        p.read[n] = [...new Set(read.filter((v) => typeof v === 'string'))];
+        // Progress saved before the short quizzes existed has no `asked`. It counts as asked up to the last full group.
+        const heard = p.read[n].length, asked = raw.asked ? raw.asked[n] : heard - heard % GROUP;
+        p.asked[n] = Number.isInteger(asked) && asked >= 0 && asked <= heard ? asked : 0;
+      }
       const best = raw.best && raw.best[n], limit = raw.v === 2 ? QUIZ_LENGTH : 10;
       if (Number.isInteger(best) && best >= 0 && best <= limit) p.best[n] = raw.v === 2 ? best : OLD_SCORES[best] || best;
       const lotus = raw.lotus && raw.lotus[n];
@@ -112,7 +119,7 @@
   }
 
   // After a quiz that is not passed, the chapter is read again from its first shloka. A level passed before stays complete.
-  function readAgain(p, n) { if (!isPassed(p, n)) p.read[n] = []; }
+  function readAgain(p, n) { if (!isPassed(p, n)) { p.read[n] = []; p.asked[n] = 0; } }
 
   // The level to play now: the first one without a passed quiz.
   function currentLevel(p) {
@@ -129,8 +136,15 @@
   // One star for passing, two for 11 hits, three for 14 or 15.
   const starCount = (score) => (score >= 14 ? 3 : score >= 11 ? 2 : score >= PASS_MARK ? 1 : 0);
 
-  // A surprise question comes after every tenth shloka, but not when the quiz is about to open anyway.
-  const isCheckpoint = (p, n, texts) => { const k = readCount(p, n); return k > 0 && k % CHECKPOINT === 0 && texts - k >= 3; };
+  // A short quiz comes after every three shlokas heard. `asked` is how many of them the short quizzes have covered,
+  // so a quiz that is left half way is still due the next time. `more` counts a shloka that is about to be heard.
+  const isShortDue = (p, n, more = 0) => readCount(p, n) + more - (p.asked[n] || 0) >= GROUP;
+  const lastHeard = (p, n) => (p.read[n] || []).slice(-GROUP);
+  function saveShort(p, n, score) {
+    p.asked[n] = readCount(p, n);
+    if (score >= LOTUS_MARK) p.lotus[n] = (p.lotus[n] || 0) + 1;
+    return score >= LOTUS_MARK;
+  }
   const lotusCount = (p) => Object.values(p.lotus).reduce((a, b) => a + b, 0);
 
   // Seconds to stay with a shloka before it can count as read without being heard.
@@ -151,7 +165,7 @@
   GITA.core = {
     QUIZ_LENGTH, PASS_MARK, toRoman, chunk, shlokaChunks, narration, emptyProgress, cleanProgress, readCount, isRead,
     isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, readAgain, currentLevel, furthestIndex, shuffle, starCount,
-    isCheckpoint, lotusCount, readingSeconds, CHECKPOINT,
+    GROUP, SHORT_LENGTH, LOTUS_MARK, isShortDue, lastHeard, saveShort, lotusCount, readingSeconds,
     vedabaseUrl, verseName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GITA;

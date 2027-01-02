@@ -1,11 +1,13 @@
 # गीता यात्रा (Gita Yatra)
 
-A browser game with 18 levels, one for each chapter of the Bhagavad Gita.
+A browser game with 18 levels, one for each chapter of the Bhagavad Gita. The whole game can be played in English or Hindi.
+
+**Play it: https://abhaybansal05.github.io/gita-yatra-/**
 
 1. Each shloka appears with a short English meaning and a Hindi explanation.
 2. The game reads the shloka aloud, then the English meaning, then the Hindi explanation.
 3. Every shloka you hear lights a lamp on that level's tower. The next one opens when the reading ends, or after enough time to read it yourself.
-4. After every three shlokas come ten questions about exactly those three. You always go on, whatever the score, and eight right answers win a lotus. The questions can be turned off in Settings.
+4. After every three shlokas come ten questions about exactly those three. You always go on, whatever the score, and eight right answers win a lotus. Each three has its own lotus in the row of lamps: tap it to try its questions again. The questions can be turned off in Settings.
 5. When all the lamps are lit, the quiz opens: fifteen questions, eight correct answers to pass. All fifteen are always asked, and the score is shown only after the last one.
 6. If you do not pass, a pop-up asks you to read again carefully, in Srila Prabhupada's own recorded voice. Then the chapter starts again from its first shloka. A level you have already passed stays complete.
 7. Passing opens the next level on the map and earns stars: one for 8, two for 11, three for 14 or 15. Passing level 18 gives you a certificate.
@@ -14,7 +16,7 @@ All 700 shlokas are included.
 
 ## The quizzes
 
-Both quizzes can be played in English or Hindi, and you can switch in the middle of a question. The same kind of task never comes twice in a row. The game has 1,016 written questions, each in both languages. The others are made from the shlokas themselves, so they change on every try.
+You can switch between English and Hindi in the middle of a question. The same kind of task never comes twice in a row. The game has 1,016 written questions, each in both languages. The others are made from the shlokas themselves, so they change on every try.
 
 **Ten questions after every three shlokas.** Each of the three shlokas gets at least two questions. One was written for that shloka (657 in all). The others ask you to match the shloka with its meaning, fill a gap, put the words in order, complete the shloka, or remember which teaching you heard, which came first and which comes next. If you leave half way, the quiz is waiting when you come back.
 
@@ -32,7 +34,9 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 Online, the game keeps a copy of itself after the first visit, so it also opens without the internet. Use "Install app" or "Add to Home Screen" in the browser's menu to keep it on a phone or computer.
 
-Narration uses the voices in your browser and device. The Sanskrit is read by a Hindi voice, because browsers rarely have a Sanskrit one. If there is no Hindi voice, that text is shown and paced without sound. You can choose voices in Settings.
+Narration uses the voices in your browser and device. The Sanskrit is read by a Hindi voice, because browsers rarely have a Sanskrit one. If there is no Hindi voice, that text is shown and paced without sound. You can choose voices in Settings, and also the language, the text size and the reading speed.
+
+The share button sends a shloka with its meaning, or your result, through the phone's own share menu. On a computer it copies the text.
 
 | Key | Action |
 | --- | --- |
@@ -44,7 +48,7 @@ To look at every level without playing through, add `?unlock=all` to the address
 
 ## Put it online
 
-GitHub Pages serves the `gh-pages` branch. Before publishing a change, raise the version number in `index.html` (`?v=4`) and in `sw.js` (`gita-yatra-4`), so that nobody gets a mix of old and new files. A test checks that the two match. Then:
+GitHub Pages serves the `gh-pages` branch. Before publishing a change, raise the version number in `index.html` (`?v=5`) and in `sw.js` (`gita-yatra-5`), so that nobody gets a mix of old and new files. A test checks that the two match. Then:
 
 ```
 git push origin main
@@ -54,10 +58,12 @@ git push origin main:gh-pages
 ## Files
 
 - `data/`: chapter names and, for each level, the shlokas, meanings and questions
-- `js/core.js`: the rules (unlocking, stars, progress, roman letters)
+- `js/core.js`: the rules (unlocking, stars, lotuses, progress, roman letters)
+- `js/words.js`: every text on the screens, in English and Hindi. A test checks that both languages are complete.
 - `js/quiz.js`: the kinds of question, the short quiz and the quiz of a chapter
 - `js/app.js`: screens and navigation; `js/scene.js`: artwork; `js/speech.js`: narration; `js/sound.js`: sound effects
 - `sw.js` and `manifest.webmanifest`: offline play and installing. A new file must be added to the list in `sw.js`; a test checks this.
+- `assets/share.jpg`: the picture that WhatsApp and other apps show with the link
 - `tests/`: run with `npm test` (Node 20 or later)
 
 ## Sources and credits

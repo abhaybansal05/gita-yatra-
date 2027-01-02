@@ -61,6 +61,16 @@ test('every file the page loads exists', () => {
   for (const [, file] of html.matchAll(/(?:src|href)="([^"#?]+)/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
 });
 
+test('the picture for shared links exists, in the size the page names, and is small enough for chat apps', () => {
+  const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), tag = (name) => html.match(new RegExp(`property="og:${name}" content="([^"]+)"`))[1];
+  assert.ok(tag('image').startsWith(tag('url')));
+  const jpg = fs.readFileSync(path.join(root, tag('image').slice(tag('url').length)));
+  assert.ok(jpg.length < 300000);
+  let at = 2;   // walk over the parts of the JPEG to the one that holds its size
+  while (!(jpg[at + 1] >= 0xC0 && jpg[at + 1] <= 0xC2)) at += 2 + jpg.readUInt16BE(at + 2);
+  assert.deepEqual([jpg.readUInt16BE(at + 7), jpg.readUInt16BE(at + 5)], [Number(tag('image:width')), Number(tag('image:height'))]);
+});
+
 test('index.html and the offline copy carry the same version number', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('index.html');
   const files = [...html.matchAll(/(?:src|href)="((?:js|css|data)\/[^"]+)"/g)].map((m) => m[1]), version = read('sw.js').match(/gita-yatra-(\d+)'/)[1];

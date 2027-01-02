@@ -1,9 +1,9 @@
 /* Keeps a copy of the whole game so it opens without the internet. The newest version is always tried first. */
 'use strict';
-const CACHE = 'gita-yatra-4';
+const CACHE = 'gita-yatra-5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/fonts.css', 'css/style.css',
-  'js/core.js', 'js/quiz.js', 'js/scene.js', 'js/speech.js', 'js/sound.js', 'js/app.js', 'data/chapters.js',
+  'js/core.js', 'js/words.js', 'js/quiz.js', 'js/scene.js', 'js/speech.js', 'js/sound.js', 'js/app.js', 'data/chapters.js',
   'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   'assets/fonts/anek-devanagari-devanagari.woff2', 'assets/fonts/anek-devanagari-latin-ext.woff2', 'assets/fonts/anek-devanagari-latin.woff2',
   'assets/fonts/tiro-sanskrit-devanagari.woff2', 'assets/fonts/tiro-sanskrit-latin-ext.woff2', 'assets/fonts/tiro-sanskrit-latin.woff2',

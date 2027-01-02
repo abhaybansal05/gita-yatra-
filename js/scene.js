@@ -1,19 +1,19 @@
-/* Draws the field of Kurukshetra from night (level 1) to full day (level 18), and the smaller pictures. */
+/* Draws the map with its six lands, and the smaller pictures. */
 (function () {
   'use strict';
-  // Six lands, three levels each. a and b: ground colours, candy: level buttons, paper: page background.
+  // Six lands, three levels each. a and b: ground colours, candy: level buttons, deep: the same colour dark enough for white text, paper: page background.
   const LANDS = [
-    { name: 'meadow', a: '#a4e65f', b: '#5cc848', candy: '#f0387f', paper: ['#c9f59b', '#7fdc7a'] },
-    { name: 'lotus', a: '#4fe0b0', b: '#1fb598', candy: '#f57a0a', paper: ['#a8f5d8', '#4fd6b4'] },
-    { name: 'river', a: '#63d0ff', b: '#3195f5', candy: '#ef3e36', paper: ['#b5eaff', '#62bdfb'] },
-    { name: 'sunrise', a: '#ffd35c', b: '#ff9a5e', candy: '#8b3cf0', paper: ['#ffeaa0', '#ffb47a'] },
-    { name: 'garden', a: '#eba2ff', b: '#b56cf5', candy: '#0c9f5c', paper: ['#f7d0ff', '#cf98fb'] },
-    { name: 'heaven', a: '#ffd9ee', b: '#8fd3ff', candy: '#2f6df6', paper: ['#ffe6f4', '#a8dcff'] },
+    { name: 'meadow', a: '#a4e65f', b: '#5cc848', candy: '#f0387f', deep: '#d6216b', paper: ['#c9f59b', '#7fdc7a'] },
+    { name: 'lotus', a: '#4fe0b0', b: '#1fb598', candy: '#f57a0a', deep: '#c04c00', paper: ['#a8f5d8', '#4fd6b4'] },
+    { name: 'river', a: '#63d0ff', b: '#3195f5', candy: '#ef3e36', deep: '#d42a22', paper: ['#b5eaff', '#62bdfb'] },
+    { name: 'sunrise', a: '#ffd35c', b: '#ff9a5e', candy: '#8b3cf0', deep: '#8233e8', paper: ['#ffeaa0', '#ffb47a'] },
+    { name: 'garden', a: '#eba2ff', b: '#b56cf5', candy: '#0c9f5c', deep: '#0a7d48', paper: ['#f7d0ff', '#cf98fb'] },
+    { name: 'heaven', a: '#ffd9ee', b: '#8fd3ff', candy: '#2f6df6', deep: '#2a63e6', paper: ['#ffe6f4', '#a8dcff'] },
   ];
   const land = (n) => LANDS[Math.floor((Math.max(1, Math.min(18, n)) - 1) / 3)];
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
-  function colours(n) { const l = land(n); return { candy: l.candy, dark: mix(l.candy, '#1d0533', .42), light: mix(l.candy, '#ffffff', .4), paper: l.paper, stone: mix(l.candy, '#ffffff', .22) }; }
+  function colours(n) { const l = land(n); return { candy: l.candy, deep: l.deep, dark: mix(l.candy, '#1d0533', .42), light: mix(l.candy, '#ffffff', .4), paper: l.paper, stone: mix(l.candy, '#ffffff', .22) }; }
   function seeded(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
   const f = (n) => Math.round(n * 10) / 10;
 
@@ -114,9 +114,10 @@
   };
 
   /* The road climbs from level 1 at the bottom to the golden temple at the top. */
-  function mapLayout(width) {
-    const gap = 216, top = 470, bottom = 520, height = top + gap * 17 + bottom, sweep = Math.min(width * .27, 300);
-    const spots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, x: width / 2 + sweep * Math.sin(i * 1.15 + .5), y: height - bottom - i * gap }));
+  // `room` is the height left below level 1.
+  function mapLayout(width, room) {
+    const gap = 216, top = 470, height = top + gap * 17 + room, sweep = Math.min(width * .27, 300);
+    const spots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, x: width / 2 + sweep * Math.sin(i * 1.15 + .5), y: height - room - i * gap }));
     return { width, height, sweep, gap, spots, goal: { x: width / 2, y: 330 } };
   }
   function road(points) {

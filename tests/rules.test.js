@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 global.GITA = require('../js/core.js');
 require('../js/quiz.js');
+const words = require('../js/words.js');
 for (let n = 1; n <= 18; n++) require(`../data/chapter-${String(n).padStart(2, '0')}.js`);
 const { core, quiz, content } = global.GITA;
 
@@ -143,23 +144,45 @@ test('earlier questions do not show the shloka of a hard question that is still 
 });
 
 test('a short quiz is due after every three shlokas and stays due until it is finished', () => {
-  const p = core.emptyProgress(), hear = (from, to) => content[1].verses.slice(from, to).forEach((v) => core.markRead(p, 1, v.v));
-  hear(0, 2); assert.equal(core.isShortDue(p, 1), false); assert.equal(core.isShortDue(p, 1, 1), true);
-  hear(2, 3); assert.equal(core.isShortDue(p, 1), true);
-  assert.deepEqual(core.lastHeard(p, 1), ['1', '2', '3']);
-  const reloaded = core.cleanProgress(JSON.parse(JSON.stringify(p)));
-  assert.equal(core.isShortDue(reloaded, 1), true);
-  assert.equal(core.saveShort(p, 1, 7), false); assert.equal(core.lotusCount(p), 0); assert.equal(core.isShortDue(p, 1), false);
-  hear(3, 6); assert.deepEqual(core.lastHeard(p, 1), ['4', '5', '6']);
-  assert.equal(core.saveShort(p, 1, 8), true); assert.equal(core.lotusCount(p), 1);
+  const p = core.emptyProgress(), { verses } = content[1], hear = (from, to) => verses.slice(from, to).forEach((v) => core.markRead(p, 1, v.v)), due = (next) => core.dueThree(p, 1, verses, next);
+  assert.equal(due(), null);
+  hear(0, 2); assert.equal(due(), null); assert.deepEqual(due('3'), ['1', '2', '3'], 'the third shloka is about to be heard');
+  hear(2, 3); assert.deepEqual(due(), ['1', '2', '3']);
+  assert.deepEqual(core.dueThree(core.cleanProgress(JSON.parse(JSON.stringify(p))), 1, verses), ['1', '2', '3'], 'also after a reload');
+  assert.equal(core.saveShort(p, 1, ['1', '2', '3'], 7, true), false); assert.equal(due(), null);
+  hear(3, 6); assert.deepEqual(due(), ['4', '5', '6']);
+  core.saveShort(p, 1, ['1', '2', '3'], 5, false); assert.deepEqual(due(), ['4', '5', '6'], 'trying an earlier quiz again does not stand in for the one that is due');
+  core.saveShort(p, 1, ['4', '5', '6'], 8, true); assert.equal(due(), null);
   hear(6, 9); core.saveScore(p, 1, 3); core.readAgain(p, 1);
-  assert.equal(core.isShortDue(p, 1), false); hear(0, 3); assert.equal(core.isShortDue(p, 1), true);
+  assert.equal(due(), null); hear(0, 3); assert.deepEqual(due(), ['1', '2', '3'], 'the chapter is read again with its questions');
+});
+
+test('shlokas heard in another order do not ask about shlokas that were not heard', () => {
+  const p = core.emptyProgress(), { verses } = content[1];
+  ['1', '2', '10'].forEach((v) => core.markRead(p, 1, v)); assert.equal(core.dueThree(p, 1, verses), null);
+});
+
+test('each three shlokas give one lotus, and trying again can win it', () => {
+  const p = core.emptyProgress(), three = ['1', '2', '3'];
+  assert.equal(core.saveShort(p, 1, three, 7, true), false); assert.deepEqual([p.tens[1]['3'], core.lotusCount(p)], [7, 0]);
+  assert.equal(core.saveShort(p, 1, three, 9, false), true); assert.deepEqual([p.tens[1]['3'], core.lotusCount(p)], [9, 1]);
+  assert.equal(core.saveShort(p, 1, three, 10, false), false); assert.equal(core.saveShort(p, 1, three, 2, false), false);
+  assert.deepEqual([p.tens[1]['3'], core.lotusCount(p), core.lotusesIn(p, 1)], [10, 1, 1]);
+  const again = core.cleanProgress(JSON.parse(JSON.stringify(p))); assert.deepEqual([again.tens, again.lotus], [p.tens, p.lotus]);
+  assert.deepEqual(core.cleanProgress({ v: 2, tens: { 1: { 3: 11, 6: -1, 9: 'x', 12: 4 }, 2: 5 } }).tens, { 1: { 12: 4 } });
+});
+
+test('the shlokas go in threes, and one or two at the end of a chapter may be left over', () => {
+  const { verses } = content[3];
+  assert.deepEqual(core.groupAt(verses, 0), ['1', '2', '3']); assert.deepEqual(core.groupAt(verses, 2), ['1', '2', '3']);
+  assert.deepEqual(core.groupAt(verses, 41), ['40', '41', '42']);
+  assert.equal(core.groupAt(verses, 42), null); assert.equal(core.groupAt(verses, -1), null);
 });
 
 test('progress from before the short quizzes does not bring old ones back', () => {
   const read = { 1: ['1', '2', '3', '4', '5', '6', '7'], 2: ['1', '2'] }, p = core.cleanProgress({ v: 2, read });
-  assert.deepEqual(p.asked, { 1: 6, 2: 0 }); assert.equal(core.isShortDue(p, 1), false);
-  core.markRead(p, 1, '8'); core.markRead(p, 1, '9'); assert.equal(core.isShortDue(p, 1), true);
+  assert.deepEqual(p.asked, { 1: 6, 2: 0 }); assert.equal(core.dueThree(p, 1, content[1].verses), null);
+  core.markRead(p, 1, '8'); core.markRead(p, 1, '9'); assert.deepEqual(core.dueThree(p, 1, content[1].verses), ['7', '8', '9']);
   for (const asked of [-1, 8, 'x', 2.5, null, undefined]) assert.equal(core.cleanProgress({ v: 2, read, asked: { 1: asked } }).asked[1], 0);
 });
 
@@ -208,4 +231,20 @@ test('long text is split without losing words', () => {
   const parts = core.chunk(text);
   assert.ok(parts.every((x) => x.length <= 151));
   assert.equal(parts.join(' ').replace(/\s+/g, ' '), text);
+});
+
+test('every text on the screens exists in English and in Hindi', () => {
+  const { en, hi } = words, LATIN = /Vedabase|Vanipedia|YouTube|Chrome|Microsoft Edge|text-to-speech|Translation|Install app|Add to Home Screen|PDF|<\/?[a-z][^>]*>/g;
+  const SAMPLES = { n: 3, k: 7, all: 15, v: '4-6', s: 6 }, call = (f) => (typeof f !== 'function' ? f : f(...[...f.toString().match(/^\(([^)]*)\)/)[1].matchAll(/\w+/g)].map(([name]) => SAMPLES[name] ?? 'X')));
+  const flat = (x) => (typeof x === 'string' ? [x] : Object.values(x).flatMap(flat));
+  assert.deepEqual(Object.keys(hi), Object.keys(en));
+  for (const key of Object.keys(en)) {
+    const a = flat(call(en[key])), b = flat(call(hi[key]));
+    assert.equal(a.length, b.length, key);
+    b.forEach((text, i) => {
+      assert.equal(!text, !a[i], key); assert.ok(!/undefined|NaN|\[object/.test(a[i] + text), key);
+      if (/[a-z]{3}/i.test(a[i])) assert.ok(/[\u0900-\u097f]/.test(text), `${key} is not in Hindi`);
+      assert.ok(!/[A-Za-z]{2}/.test(text.replace(LATIN, '')), `${key} still has English in it: ${text}`);
+    });
+  }
 });

@@ -7,7 +7,7 @@
 
   const QUIZ_LENGTH = 15;
   const PASS_MARK = 8;
-  const GROUP = 3;             // shlokas between two short quizzes
+  const GROUP = 3;             // shlokas in one short quiz
   const SHORT_LENGTH = 10;     // questions in a short quiz
   const LOTUS_MARK = 8;        // right answers in a short quiz that win a lotus
   // The first quizzes had ten questions and a pass mark of seven. Old results keep their pass and their stars.
@@ -78,7 +78,7 @@
   }
 
   /* ---------- Progress ---------- */
-  const emptyProgress = () => ({ v: 2, read: {}, asked: {}, best: {}, lotus: {}, name: '' });
+  const emptyProgress = () => ({ v: 2, read: {}, asked: {}, tens: {}, best: {}, lotus: {}, name: '' });
 
   function cleanProgress(raw) {
     const p = emptyProgress();
@@ -93,6 +93,8 @@
       }
       const best = raw.best && raw.best[n], limit = raw.v === 2 ? QUIZ_LENGTH : 10;
       if (Number.isInteger(best) && best >= 0 && best <= limit) p.best[n] = raw.v === 2 ? best : OLD_SCORES[best] || best;
+      const tens = Object.entries((raw.tens && raw.tens[n]) || {}).filter(([, k]) => Number.isInteger(k) && k >= 0 && k <= SHORT_LENGTH);
+      if (tens.length) p.tens[n] = Object.fromEntries(tens);
       const lotus = raw.lotus && raw.lotus[n];
       if (Number.isInteger(lotus) && lotus > 0) p.lotus[n] = Math.min(lotus, 999);
     }
@@ -136,15 +138,25 @@
   // One star for passing, two for 11 hits, three for 14 or 15.
   const starCount = (score) => (score >= 14 ? 3 : score >= 11 ? 2 : score >= PASS_MARK ? 1 : 0);
 
-  // A short quiz comes after every three shlokas heard. `asked` is how many of them the short quizzes have covered,
-  // so a quiz that is left half way is still due the next time. `more` counts a shloka that is about to be heard.
-  const isShortDue = (p, n, more = 0) => readCount(p, n) + more - (p.asked[n] || 0) >= GROUP;
-  const lastHeard = (p, n) => (p.read[n] || []).slice(-GROUP);
-  function saveShort(p, n, score) {
-    p.asked[n] = readCount(p, n);
-    if (score >= LOTUS_MARK) p.lotus[n] = (p.lotus[n] || 0) + 1;
-    return score >= LOTUS_MARK;
+  // The shlokas of a chapter go in threes, and every full three has its own short quiz. The last one or two may be left over.
+  function groupAt(verses, i) { const three = verses.slice(i - i % GROUP, i - i % GROUP + GROUP).map((v) => v.v); return i >= 0 && three.length === GROUP ? three : null; }
+  // The three whose quiz is due: the last three heard, if that quiz has not been finished since. `asked` is how many shlokas
+  // were heard when the last one was finished, so a quiz that is left half way is still due the next time.
+  // `next` is a shloka that is about to count as heard.
+  function dueThree(p, n, verses, next) {
+    const heard = (p.read[n] || []).concat(next && !isRead(p, n, next) ? next : []);
+    const three = groupAt(verses, verses.findIndex((v) => v.v === heard[heard.length - 1]));
+    return three && heard.length > (p.asked[n] || 0) && three.every((v) => heard.includes(v)) ? three : null;
   }
+  // `tens` holds the best score of each three under its last shloka. Trying again can win a lotus, but only one for each three.
+  function saveShort(p, n, three, score, due) {
+    const tens = p.tens[n] = p.tens[n] || {}, last = three[GROUP - 1], before = tens[last] || 0, won = before < LOTUS_MARK && score >= LOTUS_MARK;
+    tens[last] = Math.max(before, score);
+    if (due) p.asked[n] = readCount(p, n);
+    if (won) p.lotus[n] = (p.lotus[n] || 0) + 1;
+    return won;
+  }
+  const lotusesIn = (p, n) => Object.values(p.tens[n] || {}).filter((k) => k >= LOTUS_MARK).length;
   const lotusCount = (p) => Object.values(p.lotus).reduce((a, b) => a + b, 0);
 
   // Seconds to stay with a shloka before it can count as read without being heard.
@@ -160,13 +172,12 @@
   }
 
   const vedabaseUrl = (n, v) => `https://vedabase.io/en/library/bg/${n}/${v}/`;
-  const verseName = (v) => (v.includes('-') ? `Shlokas ${v.replace('-', '–')}` : `Shloka ${v}`);
 
   GITA.core = {
     QUIZ_LENGTH, PASS_MARK, toRoman, chunk, shlokaChunks, narration, emptyProgress, cleanProgress, readCount, isRead,
     isPassed, isUnlocked, isQuizOpen, isComplete, markRead, saveScore, readAgain, currentLevel, furthestIndex, shuffle, starCount,
-    GROUP, SHORT_LENGTH, LOTUS_MARK, isShortDue, lastHeard, saveShort, lotusCount, readingSeconds,
-    vedabaseUrl, verseName,
+    GROUP, SHORT_LENGTH, LOTUS_MARK, groupAt, dueThree, saveShort, lotusesIn, lotusCount, readingSeconds,
+    vedabaseUrl,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GITA;
 })(typeof window !== 'undefined' ? window : globalThis);
